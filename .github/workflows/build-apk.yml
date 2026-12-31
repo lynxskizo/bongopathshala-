@@ -25,19 +25,18 @@ jobs:
 
       - name: Install dependencies & build web bundle
         run: |
-          npm install
+          npm install --legacy-peer-deps
           npm run build
 
       - name: Add Capacitor Android & native Focus Shield services
         run: |
-          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npm install --legacy-peer-deps @capacitor/core @capacitor/cli @capacitor/android
           cp android-app/capacitor.config.json capacitor.config.json
-          npx cap add android || true
-          npx cap sync android
+          npx cap sync android || npx cap add android || true
           mkdir -p android/app/src/main/java/com/bongopathshala/app/native
           cp android-app/native/*.kt android/app/src/main/java/com/bongopathshala/app/native/
           cp android-app/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
-          chmod +x android/gradlew
+          chmod +x android/gradlew || true
 
       - name: Build sideloadable Debug APK
         working-directory: android
