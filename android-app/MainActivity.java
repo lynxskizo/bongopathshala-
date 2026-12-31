@@ -3,6 +3,8 @@ package com.bongopathshala.app;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.View;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -13,6 +15,7 @@ import com.getcapacitor.BridgeActivity;
 
 /**
  * Main Capacitor entry point registering FocusShield and AppUpdater plugins,
+ * locking WebView viewport/textZoom to 100% (matching Chrome PWA sizing),
  * applying Android 15+ system bar & cutout insets, and loading any verified
  * persisted OTA web bundle automatically on startup.
  */
@@ -29,6 +32,20 @@ public class MainActivity extends BridgeActivity {
         String activeOtaDir = AppUpdaterPlugin.resolveActiveOtaDir(this);
         if (activeOtaDir != null && this.bridge != null) {
             this.bridge.setServerBasePath(activeOtaDir);
+        }
+
+        // Lock WebView scale & text zoom so Android OS display/font scaling never blows up the UI
+        if (this.bridge != null && this.bridge.getWebView() != null) {
+            WebView webView = this.bridge.getWebView();
+            webView.setInitialScale(0);
+            webView.setHorizontalScrollBarEnabled(false);
+            WebSettings settings = webView.getSettings();
+            settings.setTextZoom(100);
+            settings.setUseWideViewPort(true);
+            settings.setLoadWithOverviewMode(true);
+            settings.setSupportZoom(false);
+            settings.setBuiltInZoomControls(false);
+            settings.setDisplayZoomControls(false);
         }
 
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);

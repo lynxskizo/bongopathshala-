@@ -357,6 +357,18 @@ button, a, input, select, textarea {
   }
 }
 
+/* Native Android APK: match crisp Chrome PWA proportions without iOS 16px input inflation */
+html[data-native="android"],
+html[data-native="android"] body {
+  overflow-x: hidden;
+  max-width: 100vw;
+}
+html[data-native="android"] input,
+html[data-native="android"] select:not(.app-select-compact),
+html[data-native="android"] textarea {
+  font-size: 14px !important;
+}
+
 html[data-lang="en"] body {
   font-family: 'Times New Roman', -apple-system, BlinkMacSystemFont, 'Hind Siliguri', serif;
   letter-spacing: 0.002em;

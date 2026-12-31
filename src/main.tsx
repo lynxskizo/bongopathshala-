@@ -6,6 +6,9 @@ import {
   notifyPWAUpdateAvailable,
   registerPWAUpdateHandler,
 } from './hooks/usePWAInstall.ts';
+import { isNativeAndroidApp } from './utils/nativeBridge.ts';
+
+const isNativeApp = isNativeAndroidApp();
 
 if (typeof window !== 'undefined') {
   try {
@@ -19,7 +22,7 @@ if (typeof window !== 'undefined') {
   }
 }
 
-if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator && !isNativeApp) {
   if (import.meta.env.DEV) {
     // Clean up any leftover dev-sw.js registrations/caches so dev preview never loops update popups
     void navigator.serviceWorker
@@ -73,6 +76,27 @@ if (typeof window !== 'undefined') {
     }
   } catch {
     document.documentElement.dataset.perf = 'full';
+  }
+
+  if (isNativeApp) {
+    document.documentElement.dataset.native = 'android';
+    // Auto-compensate if an older APK WebView applies Android OS font/display textZoom (>100%)
+    try {
+      if (document.body) {
+        const probe = document.createElement('span');
+        probe.textContent = 'M';
+        probe.style.cssText =
+          'position:fixed;left:-9999px;top:-9999px;visibility:hidden;pointer-events:none;font-size:100px;line-height:1;';
+        document.body.appendChild(probe);
+        const actualPx = parseFloat(window.getComputedStyle(probe).fontSize) || 100;
+        probe.remove();
+        const targetRootPx = 15;
+        const adjusted = actualPx > 102 ? Math.max(10.5, (targetRootPx * 100) / actualPx) : targetRootPx;
+        document.documentElement.style.fontSize = `${adjusted.toFixed(2)}px`;
+      }
+    } catch {
+      document.documentElement.style.fontSize = '15px';
+    }
   }
 
   // Strictly block in-app pinch, wheel, and keyboard zoom
