@@ -471,19 +471,19 @@ export const FocusShieldPanel: React.FC = () => {
         </div>
         <div className="grid sm:grid-cols-3 gap-2.5 text-[11px]">
           <div className="app-surface-alt rounded-2xl p-3 space-y-0.5">
-            <p className="font-bold text-primary">FocusVpnService.kt</p>
+            <p className="font-bold text-primary">FocusVpnService.java</p>
             <p className="text-muted">
               {lang === 'bn' ? 'নির্বাচিত অ্যাপগুলোতে আসল লোকাল VPN ব্লক' : 'Real OS-level local VPN sinkhole per package'}
             </p>
           </div>
           <div className="app-surface-alt rounded-2xl p-3 space-y-0.5">
-            <p className="font-bold text-primary">StudyCallScreeningService.kt</p>
+            <p className="font-bold text-primary">StudyCallScreeningService.java</p>
             <p className="text-muted">
               {lang === 'bn' ? 'কল ব্লক + ৩ মিনিটে ২ বার কল করলে জরুরি রিং' : 'Blocks calls; allows 2x repeat within 3 min'}
             </p>
           </div>
           <div className="app-surface-alt rounded-2xl p-3 space-y-0.5">
-            <p className="font-bold text-primary">AlarmReceiver.kt</p>
+            <p className="font-bold text-primary">AlarmReceiver.java</p>
             <p className="text-muted">
               {lang === 'bn' ? 'অ্যাপ বন্ধ থাকলেও ঠিক সময়ে অ্যালার্ম' : 'Exact closed-app AlarmManager wakeup'}
             </p>

@@ -10,31 +10,31 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
-    <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
 
+    <!-- Reference declarations merged safely by android-app/merge_manifest.py during APK build -->
     <application
         android:allowBackup="true"
         android:label="Bongo Pathshala"
         android:supportsRtl="true"
         android:usesCleartextTraffic="false">
 
-        <!-- Real OS-level Local VPN Study Blocker Service -->
         <service
-            android:name=".native.FocusVpnService"
+            android:name=".focusshield.FocusVpnService"
             android:permission="android.permission.BIND_VPN_SERVICE"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <intent-filter>
                 <action android:name="android.net.VpnService" />
             </intent-filter>
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Focus shield local VPN app blocker" />
         </service>
 
-        <!-- Real OS-level Call Screening (Allows 2x repeated caller within 3 mins) -->
         <service
-            android:name=".native.StudyCallScreeningService"
+            android:name=".focusshield.StudyCallScreeningService"
             android:permission="android.permission.BIND_SCREENING_SERVICE"
             android:exported="true">
             <intent-filter>
@@ -42,9 +42,8 @@
             </intent-filter>
         </service>
 
-        <!-- Exact Closed-App Routine Alarm Receiver -->
         <receiver
-            android:name=".native.AlarmReceiver"
+            android:name=".focusshield.AlarmReceiver"
             android:exported="false" />
     </application>
 </manifest>
