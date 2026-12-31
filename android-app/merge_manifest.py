@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Safely merge Focus Shield permissions & native services into Capacitor's generated AndroidManifest.xml
-WITHOUT removing MainActivity, FileProvider, launcher intent filters, or app icons."""
+"""Safely merge Focus Shield, AppUpdater, and runtime media permissions & native services
+into Capacitor's generated AndroidManifest.xml WITHOUT removing MainActivity, FileProvider,
+launcher intent filters, or app icons."""
 import sys
 import xml.etree.ElementTree as ET
 
@@ -9,6 +10,10 @@ ET.register_namespace("android", ANDROID_NS)
 
 PERMISSIONS = [
     "android.permission.INTERNET",
+    "android.permission.ACCESS_NETWORK_STATE",
+    "android.permission.RECORD_AUDIO",
+    "android.permission.MODIFY_AUDIO_SETTINGS",
+    "android.permission.CAMERA",
     "android.permission.FOREGROUND_SERVICE",
     "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
     "android.permission.WAKE_LOCK",
@@ -20,6 +25,11 @@ PERMISSIONS = [
     "android.permission.ANSWER_PHONE_CALLS",
     "android.permission.READ_PHONE_STATE",
     "android.permission.REQUEST_INSTALL_PACKAGES",
+]
+
+OPTIONAL_FEATURES = [
+    "android.hardware.microphone",
+    "android.hardware.camera",
 ]
 
 
@@ -38,6 +48,15 @@ def merge_manifest(path: str) -> None:
     for perm in PERMISSIONS:
         if perm not in existing_perms:
             el = ET.Element("uses-permission", {attr("name"): perm})
+            root.insert(0, el)
+
+    existing_features = {
+        el.attrib.get(attr("name"))
+        for el in root.findall("uses-feature")
+    }
+    for feat in OPTIONAL_FEATURES:
+        if feat not in existing_features:
+            el = ET.Element("uses-feature", {attr("name"): feat, attr("required"): "false"})
             root.insert(0, el)
 
     has_launcher_query = False
@@ -119,9 +138,38 @@ def merge_manifest(path: str) -> None:
             },
         )
 
+    # Add deep-link callback intent-filter for native Google Sign-In browser bridge
+    for activity in app.findall("activity"):
+        act_name = activity.attrib.get(attr("name"), "")
+        if act_name.endswith(".MainActivity") or act_name == "MainActivity":
+            activity.set(attr("launchMode"), "singleTask")
+            activity.set(attr("exported"), "true")
+            has_auth_link = False
+            for intent_f in activity.findall("intent-filter"):
+                for data_el in intent_f.findall("data"):
+                    if (
+                        data_el.attrib.get(attr("scheme")) == "bongopathshala"
+                        and data_el.attrib.get(attr("host")) == "auth-callback"
+                    ):
+                        has_auth_link = True
+            if not has_auth_link:
+                cb_filter = ET.SubElement(activity, "intent-filter")
+                ET.SubElement(cb_filter, "action", {attr("name"): "android.intent.action.VIEW"})
+                ET.SubElement(cb_filter, "category", {attr("name"): "android.intent.category.DEFAULT"})
+                ET.SubElement(cb_filter, "category", {attr("name"): "android.intent.category.BROWSABLE"})
+                ET.SubElement(
+                    cb_filter,
+                    "data",
+                    {
+                        attr("scheme"): "bongopathshala",
+                        attr("host"): "auth-callback",
+                    },
+                )
+            break
+
     ET.indent(tree, space="    ")
     tree.write(path, encoding="utf-8", xml_declaration=True)
-    print(f"Merged Focus Shield components cleanly into {path}")
+    print(f"Merged Focus Shield, Google Auth deep-link & Android permissions cleanly into {path}")
 
 
 if __name__ == "__main__":

@@ -9,6 +9,7 @@ import { fileURLToPath } from 'url';
 import aiRouter from './server/routes/ai.ts';
 import examsRouter from './server/routes/exams.ts';
 import mediaRouter from './server/routes/media.ts';
+import mobileAuthRouter from './server/routes/mobileAuth.ts';
 import { attachLiveLynxServer } from './server/services/liveLynx.ts';
 import { attachLiveVivaServer } from './server/services/liveViva.ts';
 import { APP_VERSION } from './shared/appVersion.ts';
@@ -125,6 +126,7 @@ async function startServer() {
     });
   });
 
+  app.use('/api/auth', mobileAuthRouter);
   app.use('/api/ai', aiLimiter, aiRouter);
   app.use('/api', apiLimiter, mediaRouter);
   app.use('/api', apiLimiter, examsRouter);

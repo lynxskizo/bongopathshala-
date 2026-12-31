@@ -147,6 +147,10 @@ export const VideoHubView: React.FC<Props> = ({ onNavigate, initialQuery }) => {
   const [videos, setVideos] = useState<EduVideoItem[]>([]);
   const [activeVideo, setActiveVideo] = useState<EduVideoItem | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [feedSeed, setFeedSeed] = useState(0);
+  const [feedTab, setFeedTab] = useState<'for_you' | 'ssc' | 'hsc' | 'admission' | 'oneshot' | 'trending'>('for_you');
   const [error, setError] = useState<string | null>(null);
   const [videoNote, setVideoNote] = useState('');
   const [savingNote, setSavingNote] = useState(false);
@@ -414,6 +418,104 @@ export const VideoHubView: React.FC<Props> = ({ onNavigate, initialQuery }) => {
     [activeVideo, lang, profile?.classId, selectVideoToPlay]
   );
 
+  const FEED_QUERIES: Record<typeof feedTab, string[]> = useMemo(
+    () => ({
+      for_you: [
+        `${studentCtx.classLevel || 'HSC SSC'} ${profile?.selectedSubjects?.[0] || 'Physics'} bangla class`,
+        `${studentCtx.classLevel || 'HSC SSC'} Chemistry Math ICT bangla lecture`,
+        '10 Minute School Shikho Udvash bangla class',
+      ],
+      ssc: [
+        'SSC Physics Chemistry Math bangla full chapter',
+        'SSC Higher Math Biology English grammar bangla',
+        'SSC Board question solve bangla one shot',
+      ],
+      hsc: [
+        'HSC Physics 1st 2nd paper bangla lecture',
+        'HSC Chemistry Organic Math Calculus bangla',
+        'HSC ICT Biology English bangla class',
+      ],
+      admission: [
+        'BUET Medical DU Admission preparation bangla',
+        'Engineering Varsity Admission Physics Math shortcut',
+        'Medical Admission Biology Chemistry class bangla',
+      ],
+      oneshot: [
+        'HSC SSC Physics one shot revision bangla',
+        'Chemistry Math ICT one shot marathon bangla',
+        'Board exam full chapter revision class bangla',
+      ],
+      trending: [
+        'Bangladesh best SSC HSC class 2026 bangla',
+        'Top HSC Physics Math viral lecture bangla',
+        'Study tips exam preparation Bangladesh',
+      ],
+    }),
+    [profile?.selectedSubjects, studentCtx.classLevel]
+  );
+
+  const handleRefreshFeed = useCallback(
+    async (tabOverride?: typeof feedTab) => {
+      const targetTab = tabOverride || feedTab;
+      const nextSeed = feedSeed + 1;
+      setFeedSeed(nextSeed);
+      const pool = FEED_QUERIES[targetTab];
+      const nextQuery = pool[nextSeed % pool.length];
+      setRefreshing(true);
+      setError(null);
+      setChannelFilter('all');
+      setSearchQuery(nextQuery);
+      try {
+        const res = await api.searchEduVideos({ q: nextQuery, classLevel: profile?.classId });
+        const fresh = [...(res.videos || [])].sort(() => Math.random() - 0.5);
+        setVideos(fresh);
+        showToast(
+          lang === 'bn' ? 'ভিডিও ফিড রিফ্রেশ হয়েছে!' : 'Video feed refreshed!',
+          'success'
+        );
+      } catch {
+        showToast(
+          lang === 'bn' ? 'ফিড রিফ্রেশ করা যায়নি। আবার চেষ্টা করুন।' : 'Could not refresh feed.',
+          'error'
+        );
+      } finally {
+        setRefreshing(false);
+      }
+    },
+    [FEED_QUERIES, feedSeed, feedTab, lang, profile?.classId, showToast]
+  );
+
+  const handleLoadMoreVideos = useCallback(async () => {
+    if (loadingMore) return;
+    setLoadingMore(true);
+    const pool = FEED_QUERIES[feedTab];
+    const nextSeed = feedSeed + 1;
+    setFeedSeed(nextSeed);
+    const moreQuery = pool[nextSeed % pool.length];
+    try {
+      const res = await api.searchEduVideos({ q: moreQuery, classLevel: profile?.classId });
+      const incoming = res.videos || [];
+      let addedCount = 0;
+      setVideos((prev) => {
+        const seen = new Set(prev.map((x) => x.videoId));
+        const unique = incoming.filter((v) => {
+          if (seen.has(v.videoId)) return false;
+          seen.add(v.videoId);
+          return true;
+        });
+        addedCount = unique.length;
+        return [...prev, ...unique];
+      });
+      if (addedCount === 0) {
+        showToast(lang === 'bn' ? 'আর কোনো নতুন ভিডিও পাওয়া যায়নি।' : 'No more new videos right now.', 'info');
+      }
+    } catch {
+      showToast(lang === 'bn' ? 'আরও ভিডিও লোড করা যায়নি।' : 'Could not load more videos.', 'error');
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [FEED_QUERIES, feedSeed, feedTab, lang, loadingMore, profile?.classId, showToast]);
+
   const runAiSearchAssist = async () => {
     const q = searchQuery.trim();
     if (!q) return;
@@ -627,6 +729,46 @@ export const VideoHubView: React.FC<Props> = ({ onNavigate, initialQuery }) => {
             </p>
           </div>
         </div>
+        <button
+          type="button"
+          disabled={refreshing || loading}
+          onClick={() => void handleRefreshFeed()}
+          className="btn-secondary px-4 py-2.5 rounded-2xl text-xs font-bold inline-flex items-center gap-2 shrink-0 cursor-pointer disabled:opacity-60 self-start md:self-center"
+        >
+          <RotateCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+          <span>{refreshing ? (lang === 'bn' ? 'রিফ্রেশ হচ্ছে...' : 'Refreshing...') : lang === 'bn' ? 'ফিড রিফ্রেশ' : 'Refresh Feed'}</span>
+        </button>
+      </div>
+
+      {/* YouTube-Style Feed Category Tabs */}
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        {(
+          [
+            { id: 'for_you', bn: 'আপনার জন্য', en: 'For You' },
+            { id: 'ssc', bn: 'SSC ক্লাস', en: 'SSC' },
+            { id: 'hsc', bn: 'HSC ক্লাস', en: 'HSC' },
+            { id: 'admission', bn: 'ভর্তি প্রস্তুতি', en: 'Admission' },
+            { id: 'oneshot', bn: 'ওয়ান-শট', en: 'One-Shot' },
+            { id: 'trending', bn: 'ট্রেন্ডিং', en: 'Trending' },
+          ] as const
+        ).map((tab) => {
+          const active = feedTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                setFeedTab(tab.id);
+                void handleRefreshFeed(tab.id);
+              }}
+              className={`px-3.5 py-2 rounded-2xl text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-all ${
+                active ? 'btn-primary' : 'btn-secondary'
+              }`}
+            >
+              {lang === 'bn' ? tab.bn : tab.en}
+            </button>
+          );
+        })}
       </div>
 
       {/* Search + AI Assist + Paste URL */}
@@ -1401,6 +1543,31 @@ export const VideoHubView: React.FC<Props> = ({ onNavigate, initialQuery }) => {
                 </button>
               );
             })}
+          </div>
+        )}
+        {!loading && sortedVideos.length > 0 && (
+          <div className="flex justify-center pt-2">
+            <button
+              type="button"
+              disabled={loadingMore}
+              onClick={() => void handleLoadMoreVideos()}
+              className="btn-secondary px-6 py-2.5 rounded-2xl text-xs font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
+            >
+              {loadingMore ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <RotateCw className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {loadingMore
+                  ? lang === 'bn'
+                    ? 'লোড হচ্ছে...'
+                    : 'Loading more...'
+                  : lang === 'bn'
+                    ? 'আরও ভিডিও দেখুন'
+                    : 'Load More Videos'}
+              </span>
+            </button>
           </div>
         )}
       </section>

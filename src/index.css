@@ -594,21 +594,27 @@ html[data-lang="en"] body {
   }
 }
 
-/* Ultra-smooth Low-Device Mode (no GPU blur pass, crisp translucent specular glass) */
-html[data-perf="lite"] .glass-surface,
+/* Balanced Liquid Glass Low-Device Mode: keeps REAL card-scoped background blur while staying smooth */
 html[data-perf="lite"] .glass-nav,
 html[data-perf="lite"] .glass-sidebar,
 html[data-perf="lite"] .glass-modal,
 html[data-perf="lite"] .glass-notification,
 html[data-perf="lite"] .glass-composer,
+html[data-perf="lite"] .liquid-glass {
+  backdrop-filter: blur(12px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(165%) !important;
+}
+html[data-perf="lite"] .glass-surface,
 html[data-perf="lite"] .app-surface,
 html[data-perf="lite"] .app-surface-alt,
 html[data-perf="lite"] .app-card-interactive,
-html[data-perf="lite"] .btn-secondary,
+html[data-perf="lite"] .btn-secondary {
+  backdrop-filter: blur(8px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(8px) saturate(150%) !important;
+}
 html[data-perf="lite"] .app-input {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  background-color: var(--bg-glass-strong) !important;
+  backdrop-filter: blur(6px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(6px) saturate(140%) !important;
 }
 
 @supports not (backdrop-filter: blur(4px)) {
@@ -1052,9 +1058,83 @@ html[data-perf="lite"] .app-input {
 }
 
 html[data-perf="lite"] .liquid-glass {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  background-color: var(--bg-glass-strong) !important;
+  backdrop-filter: blur(14px) saturate(175%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(175%) !important;
+}
+
+/* =====================================================================
+   Whole-App Typography Hygiene (Zero Awkward Mid-Word Breaking)
+   ===================================================================== */
+h1, h2, h3, h4, h5, h6,
+button, a, label, nav, header, p, li, span, td, th {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  hyphens: none;
+}
+
+/* Allow long URLs, code, and hashes to wrap safely without overflowing cards */
+code, pre, .allow-break-url {
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+/* Distinct, smooth GPU-only section & card reveal animations */
+@keyframes bp-view-rise {
+  from { opacity: 0; transform: translate3d(0, 14px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes bp-view-glide {
+  from { opacity: 0; transform: translate3d(16px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes bp-view-pop {
+  from { opacity: 0; transform: scale(0.975) translate3d(0, 8px, 0); }
+  to { opacity: 1; transform: scale(1) translate3d(0, 0, 0); }
+}
+@keyframes bp-view-drift {
+  from { opacity: 0; transform: translate3d(-14px, 6px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.bp-section-enter[data-view-anim="rise"] {
+  animation: bp-view-rise 0.34s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.bp-section-enter[data-view-anim="glide"] {
+  animation: bp-view-glide 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.bp-section-enter[data-view-anim="pop"] {
+  animation: bp-view-pop 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.04) backwards;
+}
+.bp-section-enter[data-view-anim="drift"] {
+  animation: bp-view-drift 0.34s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* One-by-one staggered card reveal inside freshly opened sections */
+.bp-stagger > * > *:nth-child(1) { animation: bp-view-rise 0.3s cubic-bezier(0.22, 1, 0.36, 1) 0ms backwards; }
+.bp-stagger > * > *:nth-child(2) { animation: bp-view-rise 0.32s cubic-bezier(0.22, 1, 0.36, 1) 45ms backwards; }
+.bp-stagger > * > *:nth-child(3) { animation: bp-view-rise 0.34s cubic-bezier(0.22, 1, 0.36, 1) 90ms backwards; }
+.bp-stagger > * > *:nth-child(4) { animation: bp-view-rise 0.36s cubic-bezier(0.22, 1, 0.36, 1) 135ms backwards; }
+.bp-stagger > * > *:nth-child(5) { animation: bp-view-rise 0.38s cubic-bezier(0.22, 1, 0.36, 1) 175ms backwards; }
+
+/* Ensure every glass menu, popover, and dropdown has real card-scoped blur */
+.glass-surface,
+.glass-nav,
+.glass-sidebar,
+.glass-modal,
+.glass-notification,
+.glass-composer,
+.liquid-glass,
+.app-surface,
+.app-surface-alt,
+.app-card-interactive {
+  isolation: isolate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bp-section-enter,
+  .bp-stagger > * > * {
+    animation: none !important;
+  }
 }
 
 /* =====================================================================

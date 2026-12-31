@@ -653,8 +653,13 @@ export const TutorStudioPanel: React.FC<TutorStudioPanelProps> = ({
     const seq = ++audioSeqRef.current;
     audioCancelRef.current = false;
 
-    const getLineVoice = (speaker: 'Host A' | 'Host B'): 'Puck' | 'Kore' =>
-      speaker === 'Host B' ? 'Kore' : 'Puck';
+    const episodeSeed = (artifact?.title || '').length;
+    const maleVoices: Array<'Puck' | 'Charon' | 'Fenrir'> = ['Puck', 'Charon', 'Fenrir'];
+    const femaleVoices: Array<'Kore' | 'Zephyr'> = ['Kore', 'Zephyr'];
+    const hostAVoice = maleVoices[episodeSeed % maleVoices.length];
+    const hostBVoice = femaleVoices[episodeSeed % femaleVoices.length];
+    const getLineVoice = (speaker: 'Host A' | 'Host B'): 'Puck' | 'Charon' | 'Fenrir' | 'Kore' | 'Zephyr' =>
+      speaker === 'Host B' ? hostBVoice : hostAVoice;
     const getLineEmo = (line: { speaker: 'Host A' | 'Host B'; emotion?: string }) =>
       line.emotion || (line.speaker === 'Host B' ? 'cheerful' : 'podcast_host');
 
@@ -726,9 +731,18 @@ export const TutorStudioPanel: React.FC<TutorStudioPanelProps> = ({
         }
       };
 
+      const pickComicVoice = (speaker: string): 'Puck' | 'Charon' | 'Fenrir' | 'Kore' | 'Zephyr' => {
+        const s = speaker || '';
+        if (/হাকিম|করিম|hakim|karim|sir|স্যার|prof|প্রফেসর/i.test(s)) return 'Charon';
+        if (/সাকিব|রাফিক|আরিফ|তারেক|জারিফ|sakib|rafiq|arif|tarek|zarif/i.test(s)) return 'Puck';
+        if (/মেহেদী|নাফিস|mehedi|nafis/i.test(s)) return 'Fenrir';
+        if (/নাদিয়া|তাসফিয়া|আনিকা|সামিরা|মিম|nadia|tasfia|anika|samira|mim/i.test(s)) return 'Zephyr';
+        return 'Kore';
+      };
+
       void sharedStudioVoicePlayer.play({
         text: cur.dialogue,
-        voice: /সাকিব|sakib/i.test(cur.speaker) ? 'Puck' : 'Kore',
+        voice: pickComicVoice(cur.speaker),
         emotion: 'storyteller',
         language: /[\u0980-\u09FF]/.test(cur.dialogue) ? 'bn-BD' : 'en-US',
         playbackRate,

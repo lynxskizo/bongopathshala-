@@ -127,6 +127,10 @@ export const FocusShieldPanel: React.FC = () => {
           ...prev,
           lockEndAt: Math.max(prev.lockEndAt, status.endsAtMs),
           callBlockingEnabled: status.callBlocking || prev.callBlockingEnabled,
+          blockedPackages:
+            status.blockedPackages && status.blockedPackages.length > 0
+              ? status.blockedPackages
+              : prev.blockedPackages,
         }));
       }
     })();

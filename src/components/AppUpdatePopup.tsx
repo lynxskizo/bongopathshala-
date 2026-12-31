@@ -60,7 +60,11 @@ export const AppUpdatePopup: React.FC<AppUpdatePopupProps> = ({ lang }) => {
         }
       });
 
-      const checkNative = async () => {
+      let lastCheckAt = 0;
+      const checkNative = async (force = false) => {
+        const now = Date.now();
+        if (!force && now - lastCheckAt < 20_000) return;
+        lastCheckAt = now;
         try {
           const result = await nativeAppUpdater.checkForUpdate();
           if (!active || !result) return;
@@ -78,11 +82,22 @@ export const AppUpdatePopup: React.FC<AppUpdatePopupProps> = ({ lang }) => {
         }
       };
 
-      void checkNative();
-      const timer = window.setInterval(checkNative, 10 * 60_000);
+      const onResume = () => {
+        if (document.visibilityState === 'visible') {
+          void checkNative(false);
+        }
+      };
+      const onFocus = () => void checkNative(false);
+
+      void checkNative(true);
+      const timer = window.setInterval(() => void checkNative(true), 5 * 60_000);
+      document.addEventListener('visibilitychange', onResume);
+      window.addEventListener('focus', onFocus);
       return () => {
         active = false;
         window.clearInterval(timer);
+        document.removeEventListener('visibilitychange', onResume);
+        window.removeEventListener('focus', onFocus);
         if (removeProgressListener) removeProgressListener();
       };
     }

@@ -153,15 +153,22 @@ export class LiveStreamingVoicePlayer {
     let preBuffer: Int16Array[] = [];
     let preBufferSamples = 0;
 
+    let endTimer: number | null = null;
     const finishCheck = () => {
       if (token !== this.sessionToken) return;
-      if (streamDone && remainingSources <= 0) {
+      if (streamDone && remainingSources <= 0 && endTimer === null) {
         if (this.progressTimer) {
           window.clearInterval(this.progressTimer);
           this.progressTimer = null;
         }
         opts.onProgress?.(100);
-        opts.onEnd?.();
+        // Hardware audio ring-buffer drain cushion (prevents Android WebView from clipping final syllable of female/male voices)
+        endTimer = window.setTimeout(() => {
+          endTimer = null;
+          if (token === this.sessionToken) {
+            opts.onEnd?.();
+          }
+        }, 180);
       }
     };
 
@@ -299,6 +306,11 @@ export class LiveStreamingVoicePlayer {
         // Flush any remaining pre-buffered samples if clip was shorter than jitter cushion
         if (!started && preBufferSamples > 0) {
           enqueueChunk(new Int16Array(0), true);
+        }
+        // Append a gentle 200ms silent tail buffer so the final consonant/vowel finishes smoothly without clipping
+        if (started && collected.length > 0) {
+          const tailPad = new Int16Array(Math.floor(PCM_RATE * 0.2));
+          emitAudioBuffer(tailPad);
         }
         if (collected.length > 0) {
           cachePcmChunks(key, collected);

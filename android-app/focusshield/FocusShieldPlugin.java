@@ -40,9 +40,32 @@ import java.util.Set;
 @CapacitorPlugin(name = "FocusShield")
 public class FocusShieldPlugin extends Plugin {
 
-    private static final String KEY_VPN_ACTIVE = "vpn_active";
+    public static final String KEY_VPN_ACTIVE = "vpn_active";
+    public static final String KEY_BLOCKED_PACKAGES = "blocked_packages_csv";
     private ArrayList<String> pendingVpnPackages = new ArrayList<>();
     private long pendingVpnEndsAtMs = 0L;
+
+    public static ArrayList<String> readBlockedPackages(SharedPreferences prefs) {
+        ArrayList<String> list = new ArrayList<>();
+        String raw = prefs.getString(KEY_BLOCKED_PACKAGES, "");
+        if (raw == null || raw.trim().isEmpty()) return list;
+        for (String part : raw.split(",")) {
+            String p = part.trim();
+            if (!p.isEmpty()) list.add(p);
+        }
+        return list;
+    }
+
+    private static String joinPackages(List<String> packages) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < packages.size(); i++) {
+            String p = packages.get(i);
+            if (p == null || p.trim().isEmpty()) continue;
+            if (sb.length() > 0) sb.append(",");
+            sb.append(p.trim());
+        }
+        return sb.toString();
+    }
 
     @PluginMethod
     public void getInstalledApps(PluginCall call) {
@@ -157,6 +180,7 @@ public class FocusShieldPlugin extends Plugin {
         prefs.edit()
                 .putBoolean(KEY_VPN_ACTIVE, true)
                 .putLong(StudyCallScreeningService.KEY_ENDS_AT_MS, endsAtMs)
+                .putString(KEY_BLOCKED_PACKAGES, joinPackages(packages))
                 .apply();
 
         Intent svcIntent = new Intent(ctx, FocusVpnService.class);
@@ -170,7 +194,19 @@ public class FocusShieldPlugin extends Plugin {
     public void stopVpn(PluginCall call) {
         Context ctx = getContext();
         SharedPreferences prefs = ctx.getSharedPreferences(StudyCallScreeningService.PREFS_NAME, Context.MODE_PRIVATE);
-        prefs.edit().putBoolean(KEY_VPN_ACTIVE, false).apply();
+        long endsAtMs = prefs.getLong(StudyCallScreeningService.KEY_ENDS_AT_MS, 0L);
+        if (endsAtMs > System.currentTimeMillis()) {
+            JSObject lockedOut = new JSObject();
+            lockedOut.put("active", true);
+            lockedOut.put("locked", true);
+            lockedOut.put("endsAtMs", endsAtMs);
+            call.resolve(lockedOut);
+            return;
+        }
+        prefs.edit()
+                .putBoolean(KEY_VPN_ACTIVE, false)
+                .putLong(StudyCallScreeningService.KEY_ENDS_AT_MS, 0L)
+                .apply();
 
         Intent svcIntent = new Intent(ctx, FocusVpnService.class);
         svcIntent.setAction(FocusVpnService.ACTION_STOP);
@@ -181,6 +217,7 @@ public class FocusShieldPlugin extends Plugin {
 
         JSObject out = new JSObject();
         out.put("active", false);
+        out.put("locked", false);
         call.resolve(out);
     }
 
@@ -321,11 +358,17 @@ public class FocusShieldPlugin extends Plugin {
             }
         }
 
+        JSArray pkgArr = new JSArray();
+        for (String pkg : readBlockedPackages(prefs)) {
+            pkgArr.put(pkg);
+        }
+
         JSObject out = new JSObject();
         out.put("vpnActive", vpnActive);
         out.put("callBlocking", callBlocking);
         out.put("callRoleHeld", callRoleHeld);
         out.put("endsAtMs", activeWindow ? endsAtMs : 0L);
+        out.put("blockedPackages", pkgArr);
         call.resolve(out);
     }
 

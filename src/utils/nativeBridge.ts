@@ -9,6 +9,7 @@ export interface NativeShieldStatus {
   callBlocking: boolean;
   callRoleHeld: boolean;
   endsAtMs: number;
+  blockedPackages?: string[];
 }
 
 interface FocusShieldNativePlugin {
@@ -19,7 +20,7 @@ interface FocusShieldNativePlugin {
   setCallBlocking(options: { enabled: boolean; endsAtMs: number }): Promise<{ enabled: boolean }>;
   scheduleExactAlarm(options: { id: number; title: string; triggerAtMs: number }): Promise<{ scheduled: boolean; exact?: boolean }>;
   cancelAlarm(options: { id: number }): Promise<{ cancelled: boolean }>;
-  getStatus(): Promise<{ vpnActive: boolean; callBlocking: boolean; callRoleHeld: boolean; endsAtMs: number }>;
+  getStatus(): Promise<{ vpnActive: boolean; callBlocking: boolean; callRoleHeld: boolean; endsAtMs: number; blockedPackages?: string[] }>;
 }
 
 export interface NativeUpdateProgressEvent {
@@ -86,6 +87,28 @@ interface AppUpdaterNativePlugin {
   ): Promise<CapacitorPluginListenerHandle>;
 }
 
+export interface GoogleAuthCallbackPayload {
+  hasCallback: boolean;
+  code?: string;
+  state?: string;
+  codeVerifier?: string;
+  error?: string;
+}
+
+interface GoogleAuthNativePlugin {
+  startSignIn(options: {
+    authUrl: string;
+    state: string;
+    codeVerifier: string;
+  }): Promise<{ launched: boolean }>;
+  consumePendingCallback(): Promise<GoogleAuthCallbackPayload>;
+  clearPendingSession(): Promise<{ cleared: boolean }>;
+  addListener(
+    eventName: 'authCallback',
+    listenerFunc: (event: GoogleAuthCallbackPayload) => void
+  ): Promise<CapacitorPluginListenerHandle>;
+}
+
 interface CapacitorWindow extends Window {
   Capacitor?: {
     isNativePlatform?: () => boolean;
@@ -93,6 +116,7 @@ interface CapacitorWindow extends Window {
     Plugins?: {
       FocusShield?: FocusShieldNativePlugin;
       AppUpdater?: AppUpdaterNativePlugin;
+      GoogleAuth?: GoogleAuthNativePlugin;
     };
   };
 }
@@ -247,6 +271,7 @@ export const nativeFocusShield = {
         callBlocking: Boolean(s?.callBlocking),
         callRoleHeld: Boolean(s?.callRoleHeld),
         endsAtMs: typeof s?.endsAtMs === 'number' ? s.endsAtMs : 0,
+        blockedPackages: Array.isArray(s?.blockedPackages) ? s.blockedPackages : [],
       };
     } catch {
       return { available: true, vpnActive: false, callBlocking: false, callRoleHeld: false, endsAtMs: 0 };
@@ -316,6 +341,65 @@ export const nativeAppUpdater = {
     if (!plugin || typeof plugin.addListener !== 'function') return null;
     try {
       const handle = await plugin.addListener('downloadProgress', handler);
+      return () => {
+        void handle.remove();
+      };
+    } catch {
+      return null;
+    }
+  },
+};
+
+function getGoogleAuthPlugin(): GoogleAuthNativePlugin | null {
+  if (!isNativeAndroidApp()) return null;
+  const cap = (window as CapacitorWindow).Capacitor;
+  return cap?.Plugins?.GoogleAuth || null;
+}
+
+export const nativeGoogleAuth = {
+  isAvailable(): boolean {
+    return Boolean(getGoogleAuthPlugin());
+  },
+
+  async startSignIn(options: {
+    authUrl: string;
+    state: string;
+    codeVerifier: string;
+  }): Promise<{ launched: boolean }> {
+    const plugin = getGoogleAuthPlugin();
+    if (!plugin) {
+      throw new Error('Native GoogleAuth plugin unavailable');
+    }
+    return plugin.startSignIn(options);
+  },
+
+  async consumePendingCallback(): Promise<GoogleAuthCallbackPayload> {
+    const plugin = getGoogleAuthPlugin();
+    if (!plugin) return { hasCallback: false };
+    try {
+      return await plugin.consumePendingCallback();
+    } catch {
+      return { hasCallback: false };
+    }
+  },
+
+  async clearPendingSession(): Promise<void> {
+    const plugin = getGoogleAuthPlugin();
+    if (!plugin) return;
+    try {
+      await plugin.clearPendingSession();
+    } catch {
+      // ignore
+    }
+  },
+
+  async onAuthCallback(
+    handler: (event: GoogleAuthCallbackPayload) => void
+  ): Promise<(() => void) | null> {
+    const plugin = getGoogleAuthPlugin();
+    if (!plugin || typeof plugin.addListener !== 'function') return null;
+    try {
+      const handle = await plugin.addListener('authCallback', handler);
       return () => {
         void handle.remove();
       };

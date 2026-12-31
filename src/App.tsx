@@ -37,6 +37,7 @@ import {
 import { AppProvider, useApp } from './contexts/AppContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthGateView } from './components/AuthGateView';
+import { MobileAuthBridgeView } from './components/MobileAuthBridgeView';
 import { OnboardingModal } from './components/OnboardingModal';
 import { SetPasswordPromptModal } from './components/SetPasswordPromptModal';
 import { BrandWordmark } from './components/BrandWordmark';
@@ -1684,7 +1685,17 @@ const AppShell: React.FC = () => {
 
             {/* Main Content Area */}
             <main className="flex-1 w-full min-w-0 mx-auto px-3 sm:px-5 lg:px-7 py-4 sm:py-6 max-w-[1320px] pb-32 lg:pb-12">
-              {renderContent()}
+              <div
+                key={active}
+                className="bp-section-enter bp-stagger"
+                data-view-anim={
+                  (['rise', 'glide', 'pop', 'drift'] as const)[
+                    Array.from(String(active)).reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 4
+                  ]
+                }
+              >
+                {renderContent()}
+              </div>
             </main>
           </div>
         </div>
@@ -1972,6 +1983,13 @@ const AppShell: React.FC = () => {
 };
 
 export default function App() {
+  if (typeof window !== 'undefined' && window.location.pathname === '/mobile-auth') {
+    return (
+      <ErrorBoundary>
+        <MobileAuthBridgeView />
+      </ErrorBoundary>
+    );
+  }
   return (
     <ErrorBoundary>
       <AppProvider>

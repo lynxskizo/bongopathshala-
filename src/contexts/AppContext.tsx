@@ -14,6 +14,7 @@ import {
   reauthenticateWithPopup,
   sendEmailVerification,
   sendPasswordResetEmail,
+  signInWithCredential,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
@@ -26,6 +27,33 @@ import { doc, getDoc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { auth, BOOTSTRAP_ADMIN_EMAIL, db, formatFirebaseError, googleProvider, handleFirestoreError, OperationType, testConnection } from '../services/firebase';
 import { ColorMode, Language, ThemeId, UserProfile } from '../types';
 import { TRANSLATIONS } from '../localization/translations';
+import {
+  getApiBaseUrl,
+  isNativeAndroidApp,
+  nativeGoogleAuth,
+  resolveApiUrl,
+  type GoogleAuthCallbackPayload,
+} from '../utils/nativeBridge';
+
+function toBase64Url(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function generateRandomBase64Url(byteLength: number): string {
+  const bytes = new Uint8Array(byteLength);
+  crypto.getRandomValues(bytes);
+  return toBase64Url(bytes);
+}
+
+async function computePkceChallenge(verifier: string): Promise<string> {
+  const data = new TextEncoder().encode(verifier);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return toBase64Url(new Uint8Array(digest));
+}
 
 export interface ConnectedProviderDetail {
   providerId: string;
@@ -393,9 +421,162 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return wrapped;
   };
 
+  const completeMobileGoogleCallback = useCallback(
+    async (payload: GoogleAuthCallbackPayload) => {
+      if (!payload?.hasCallback) return;
+      if (payload.error) {
+        const msg =
+          payload.error === 'cancelled'
+            ? langRef.current === 'bn'
+              ? 'Google সাইন-ইন বাতিল করা হয়েছে।'
+              : 'Google sign-in was cancelled.'
+            : payload.error === 'expired'
+            ? langRef.current === 'bn'
+              ? 'সাইন-ইন সেশনের মেয়াদ শেষ হয়েছে। আবার চেষ্টা করুন।'
+              : 'Sign-in session expired. Please try again.'
+            : langRef.current === 'bn'
+            ? 'Google সাইন-ইন সম্পন্ন করা যায়নি। আবার চেষ্টা করুন।'
+            : 'Could not complete Google sign-in. Please try again.';
+        setAuthError(msg);
+        showToast(msg, 'error');
+        return;
+      }
+      if (!payload.code || !payload.codeVerifier) return;
+      setAuthError(null);
+      try {
+        const res = await fetch(resolveApiUrl('/api/auth/mobile-exchange'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            code: payload.code,
+            codeVerifier: payload.codeVerifier,
+          }),
+        });
+        if (res.status === 404) {
+          throw new Error(
+            langRef.current === 'bn'
+              ? 'Google সাইন-ইন ব্রিজটি এখনো সার্ভারে পাবলিশ করা হয়নি। অনুগ্রহ করে AI Studio থেকে অ্যাপটি আবার Publish করুন অথবা ইমেইল দিয়ে লগইন করুন।'
+              : 'The Google sign-in bridge is not yet published on the live server. Please republish the app or sign in with Email.'
+          );
+        }
+        const data = (await res.json().catch(() => ({}))) as {
+          idToken?: string | null;
+          accessToken?: string | null;
+          error?: string;
+        };
+        if (!res.ok || (!data.idToken && !data.accessToken)) {
+          throw new Error(
+            data.error ||
+              (langRef.current === 'bn'
+                ? 'Google সাইন-ইন ভেরিফিকেশন ব্যর্থ হয়েছে।'
+                : 'Google sign-in verification failed.')
+          );
+        }
+        const googleCred = GoogleAuthProvider.credential(data.idToken || null, data.accessToken || null);
+        const cred = await signInWithCredential(auth, googleCred);
+        const additional = getAdditionalUserInfo(cred);
+        const hasPassword = cred.user.providerData.some((p) => p.providerId === 'password');
+        syncAuthProviderState(cred.user);
+        if (additional?.isNewUser && !hasPassword && cred.user.email) {
+          setNeedsPasswordSetup(true);
+          showToast(
+            langRef.current === 'bn'
+              ? 'Google অ্যাকাউন্ট তৈরি হয়েছে! চাইলে এখনই একটি পাসওয়ার্ড সেট করে Email ও Google যুক্ত করুন।'
+              : 'Welcome! You can now set a password to connect both Email & Google.',
+            'success'
+          );
+        } else {
+          showToast(langRef.current === 'bn' ? 'সফলভাবে Google দিয়ে সাইন ইন হয়েছে!' : 'Signed in with Google successfully!', 'success');
+        }
+      } catch (err) {
+        const code = (err as { code?: string })?.code || '';
+        if (code === 'auth/account-exists-with-different-credential') {
+          const pendingCred = err instanceof FirebaseError ? GoogleAuthProvider.credentialFromError(err) : null;
+          const pendingEmail = (err as { customData?: { email?: string } })?.customData?.email || null;
+          if (pendingCred && pendingEmail) {
+            pendingGoogleCredRef.current = pendingCred;
+            setPendingGoogleLinkEmail(pendingEmail);
+          }
+        }
+        const msg = err instanceof Error ? err.message : mapAuthError(err);
+        setAuthError(msg);
+        showToast(msg, 'error');
+      }
+    },
+    [showToast, syncAuthProviderState]
+  );
+
+  useEffect(() => {
+    if (!isNativeAndroidApp() || !nativeGoogleAuth.isAvailable()) return;
+    let active = true;
+    let unsub: (() => void) | null = null;
+
+    void nativeGoogleAuth.consumePendingCallback().then((pending) => {
+      if (active && pending?.hasCallback) {
+        void completeMobileGoogleCallback(pending);
+      }
+    });
+
+    void nativeGoogleAuth
+      .onAuthCallback((event) => {
+        if (active && event?.hasCallback) {
+          void completeMobileGoogleCallback(event);
+        }
+      })
+      .then((fn) => {
+        if (active) {
+          unsub = fn;
+        } else {
+          fn?.();
+        }
+      });
+
+    return () => {
+      active = false;
+      unsub?.();
+    };
+  }, [completeMobileGoogleCallback]);
+
   const loginWithGoogle = async () => {
     setAuthError(null);
     clearPendingGoogleLink();
+
+    // Native Android APK: open real system browser (Chrome Custom Tab) to bypass WebView OAuth blocks
+    if (isNativeAndroidApp()) {
+      if (!nativeGoogleAuth.isAvailable()) {
+        const oldApkMsg =
+          langRef.current === 'bn'
+            ? 'Google সাইন-ইন ব্যবহার করতে নতুন APK আপডেটটি ইনস্টল করুন, অথবা আপাতত নিচের ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।'
+            : 'Please install the latest APK update to use Google Sign-In, or log in with Email & Password below.';
+        setAuthError(oldApkMsg);
+        throw new Error(oldApkMsg);
+      }
+      try {
+        const state = generateRandomBase64Url(24);
+        const codeVerifier = generateRandomBase64Url(48);
+        const challenge = await computePkceChallenge(codeVerifier);
+        const base = getApiBaseUrl() || 'https://bongo-pathshala.ai.studio';
+        const authUrl = `${base}/mobile-auth?state=${encodeURIComponent(state)}&challenge=${encodeURIComponent(challenge)}`;
+        await nativeGoogleAuth.startSignIn({ authUrl, state, codeVerifier });
+        showToast(
+          langRef.current === 'bn'
+            ? 'ব্রাউজারে Google অ্যাকাউন্ট নির্বাচন করুন—সফল হলে অ্যাপে স্বয়ংক্রিয়ভাবে লগইন হবে।'
+            : 'Select your Google account in the browser—you will return to the app automatically.',
+          'info'
+        );
+        return;
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : langRef.current === 'bn'
+            ? 'ব্রাউজার খোলা যায়নি। অনুগ্রহ করে ইমেইল ও পাসওয়ার্ড ব্যবহার করুন।'
+            : 'Could not open browser for Google sign-in. Please use Email & Password.';
+        setAuthError(msg);
+        throw new Error(msg);
+      }
+    }
+
     try {
       const cred = await signInWithPopup(auth, googleProvider);
       const additional = getAdditionalUserInfo(cred);
@@ -416,11 +597,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const code = (err as { code?: string })?.code || '';
       const message = (err as Error)?.message || '';
       if (code === 'auth/unauthorized-domain' || message.includes('unauthorized-domain') || message.includes('popup')) {
-        // In native WebView APK, gracefully guide user to email/password or password reset
         const altMsg =
           langRef.current === 'bn'
-            ? 'অ্যান্ড্রয়েড অ্যাপে Google পপআপ কাজ না করলে নিচের ইমেইল ও পাসওয়ার্ড ব্যবহার করুন (অথবা "রিসেট" ট্যাবে পাসওয়ার্ড সেট করুন)।'
-            : 'If Google popup is restricted in this app build, please use Email & Password below (or set a password via the Reset tab).';
+            ? 'এই ব্রাউজারে Google পপআপ সীমাবদ্ধ থাকলে নিচের ইমেইল ও পাসওয়ার্ড ব্যবহার করুন (অথবা "রিসেট" ট্যাবে পাসওয়ার্ড সেট করুন)।'
+            : 'If Google popup is restricted here, please use Email & Password below (or set a password via the Reset tab).';
         setAuthError(altMsg);
         throw new Error(altMsg);
       }
