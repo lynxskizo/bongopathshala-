@@ -48,6 +48,7 @@ export interface NativeUpdateCheckResult {
   highlightsBn?: string[];
   highlightsEn?: string[];
   canRequestInstalls?: boolean;
+  apiBaseUrl?: string;
 }
 
 interface CapacitorPluginListenerHandle {
@@ -96,7 +97,38 @@ interface CapacitorWindow extends Window {
   };
 }
 
-const DEFAULT_NATIVE_API_BASE = 'https://ais-pre-tuwgtk2fqdezut5jivdx6s-1029246619399.asia-northeast1.run.app';
+const DEFAULT_NATIVE_API_BASE = 'https://bongo-pathshala.ai.studio';
+const NATIVE_API_BASE_STORAGE_KEY = 'bp_native_api_base_url_v1';
+
+export function isPreviewProxyUrl(url: string): boolean {
+  return /^https?:\/\/ais-(dev|pre)-/i.test(url.trim());
+}
+
+export function setNativeApiBaseUrl(url: string): void {
+  const cleaned = url.trim().replace(/\/+$/, '');
+  if (!cleaned || !/^https:\/\//i.test(cleaned) || isPreviewProxyUrl(cleaned)) return;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(NATIVE_API_BASE_STORAGE_KEY, cleaned);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function readStoredApiBaseUrl(): string {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const val = localStorage.getItem(NATIVE_API_BASE_STORAGE_KEY)?.trim() || '';
+      if (val && /^https:\/\//i.test(val) && !isPreviewProxyUrl(val)) {
+        return val.replace(/\/+$/, '');
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return '';
+}
 
 export function isNativeAndroidApp(): boolean {
   if (typeof window === 'undefined') return false;
@@ -118,6 +150,8 @@ export function isNativeAndroidApp(): boolean {
 
 export function getApiBaseUrl(): string {
   if (!isNativeAndroidApp()) return '';
+  const stored = readStoredApiBaseUrl();
+  if (stored) return stored;
   const configured = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
   const base = configured || DEFAULT_NATIVE_API_BASE;
   return base.replace(/\/+$/, '');
@@ -127,6 +161,19 @@ export function resolveApiUrl(path: string): string {
   if (!path.startsWith('/api')) return path;
   const base = getApiBaseUrl();
   return base ? `${base}${path}` : path;
+}
+
+export function resolveWsUrl(path: string): string {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  if (isNativeAndroidApp()) {
+    const base = getApiBaseUrl();
+    if (base) {
+      const wsBase = base.replace(/^https:\/\//i, 'wss://').replace(/^http:\/\//i, 'ws://');
+      return `${wsBase}${normalizedPath}`;
+    }
+  }
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${proto}//${window.location.host}${normalizedPath}`;
 }
 
 function getFocusShieldPlugin(): FocusShieldNativePlugin | null {

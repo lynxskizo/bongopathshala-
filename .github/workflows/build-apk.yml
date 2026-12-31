@@ -30,7 +30,14 @@ jobs:
         run: npm install --legacy-peer-deps --no-audit --no-fund
 
       - name: Build web bundle
-        run: npm run build
+        env:
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+        run: |
+          if [ -z "$VITE_API_BASE_URL" ]; then
+            export VITE_API_BASE_URL="https://bongo-pathshala.ai.studio"
+          fi
+          echo "Building APK web bundle with backend: $VITE_API_BASE_URL"
+          npm run build
 
       - name: Prepare optional persistent signing keystore
         id: signing
@@ -94,6 +101,7 @@ jobs:
           REPO: ${{ github.repository }}
           SIGNING_ENABLED: ${{ steps.signing.outputs.enabled }}
           VERSION_CODE: ${{ env.VERSION_CODE }}
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
         run: |
           python3 - <<'PY'
           import hashlib, json, os, re, shutil, zipfile
@@ -141,6 +149,13 @@ jobs:
           version_code = int(os.environ.get("VERSION_CODE", "101"))
           repo = os.environ["REPO"]
           base_dl = f"https://github.com/{repo}/releases/latest/download"
+          raw_api_base = (os.environ.get("VITE_API_BASE_URL") or "https://bongo-pathshala.ai.studio").strip().rstrip("/")
+          public_api_base = (
+              raw_api_base
+              if raw_api_base.startswith("https://")
+              and not re.match(r"^https://ais-(dev|pre)-", raw_api_base, re.I)
+              else "https://bongo-pathshala.ai.studio"
+          )
 
           meta = {
               "version": app_version,
@@ -155,6 +170,8 @@ jobs:
               "titleBn": f"বঙ্গ পাঠশালা v{app_version} — নতুন আপডেট প্রস্তুত!",
               "titleEn": f"Bongo Pathshala v{app_version} — New update ready!",
           }
+          if public_api_base:
+              meta["apiBaseUrl"] = public_api_base
           (out / "version.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
           print(json.dumps(meta, ensure_ascii=False, indent=2))
           PY

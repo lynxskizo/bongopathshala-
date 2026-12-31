@@ -103,6 +103,7 @@ async function startServer() {
       minNativeVersionCode:
         Number.isFinite(parsedMinNativeCode) && parsedMinNativeCode > 0 ? parsedMinNativeCode : 101,
       releaseMetaUrl: process.env.RELEASE_META_URL?.trim() || `${releaseBase}/version.json`,
+      apiBaseUrl: process.env.PUBLIC_APP_URL?.trim() || 'https://bongo-pathshala.ai.studio',
       apkUrl: process.env.LATEST_APK_URL?.trim() || `${releaseBase}/BongoPathshala.apk`,
       otaUrl: process.env.LATEST_OTA_URL?.trim() || `${releaseBase}/dist-ota.zip`,
       titleBn: 'বঙ্গ পাঠশালা ২.৫ — বড় আপডেট',

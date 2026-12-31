@@ -4,6 +4,7 @@
  * so live audio NEVER pauses mid-sentence, drops opening words, or clips!
  */
 import { formatTextForSpeech } from './speechFormatter';
+import { resolveApiUrl } from './nativeBridge';
 
 export interface StreamVoiceOptions {
   text: string;
@@ -232,7 +233,7 @@ export class LiveStreamingVoicePlayer {
       let oddByte: number | null = null;
 
       try {
-        const resp = await fetch('/api/ai/tts-stream', {
+        const resp = await fetch(resolveApiUrl('/api/ai/tts-stream'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

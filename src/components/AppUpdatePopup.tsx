@@ -7,6 +7,7 @@ import { api } from '../services/api';
 import {
   isNativeAndroidApp,
   nativeAppUpdater,
+  setNativeApiBaseUrl,
   type NativeUpdateCheckResult,
   type NativeUpdateProgressEvent,
 } from '../utils/nativeBridge';
@@ -63,6 +64,9 @@ export const AppUpdatePopup: React.FC<AppUpdatePopupProps> = ({ lang }) => {
         try {
           const result = await nativeAppUpdater.checkForUpdate();
           if (!active || !result) return;
+          if (result.apiBaseUrl) {
+            setNativeApiBaseUrl(result.apiBaseUrl);
+          }
           if (result.available && result.updateType && result.updateType !== 'none') {
             setNativeUpdate(result);
             setDismissed(false);

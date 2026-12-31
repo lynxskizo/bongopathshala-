@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { resolveWsUrl } from '../utils/nativeBridge';
 import type { LynxActionPayload } from '../components/LynxVoiceAssistant';
 
 export type LiveCallStatus = 'idle' | 'connecting' | 'connected' | 'error';
@@ -281,8 +282,7 @@ export function useGeminiLiveCall(callbacks: UseGeminiLiveCallCallbacks) {
       if (inCtx.state === 'suspended') void inCtx.resume().catch(() => {});
       inCtxRef.current = inCtx;
 
-      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${proto}//${window.location.host}/api/live-lynx`;
+      const wsUrl = resolveWsUrl('/api/live-lynx');
 
       return new Promise<boolean>((resolve) => {
         let settled = false;

@@ -53,7 +53,7 @@ public class AppUpdaterPlugin extends Plugin {
     public static final String KEY_PENDING_APK_VERSION = "pending_apk_version";
 
     private static final String DEFAULT_VERSION_API_URL =
-            "https://ais-pre-tuwgtk2fqdezut5jivdx6s-1029246619399.asia-northeast1.run.app/api/version";
+            "https://bongo-pathshala.ai.studio/api/version";
     private static final String DEFAULT_RELEASE_META_URL =
             "https://github.com/lynxskizo/bongo-pathshala/releases/latest/download/version.json";
 
@@ -247,6 +247,16 @@ public class AppUpdaterPlugin extends Plugin {
                     available = true;
                 }
 
+                String remoteApiBaseUrl = firstNonEmpty(
+                        releaseMeta != null ? releaseMeta.optString("apiBaseUrl", "") : "",
+                        serverMeta != null ? serverMeta.optString("apiBaseUrl", "") : ""
+                );
+                if (!isValidHttpsUrl(remoteApiBaseUrl)
+                        || remoteApiBaseUrl.toLowerCase(Locale.US).contains("://ais-dev-")
+                        || remoteApiBaseUrl.toLowerCase(Locale.US).contains("://ais-pre-")) {
+                    remoteApiBaseUrl = "";
+                }
+
                 JSObject out = new JSObject();
                 out.put("available", available);
                 out.put("updateType", updateType);
@@ -261,6 +271,9 @@ public class AppUpdaterPlugin extends Plugin {
                 out.put("apkSha256", apkSha256);
                 out.put("titleBn", titleBn);
                 out.put("titleEn", titleEn);
+                if (!remoteApiBaseUrl.isEmpty()) {
+                    out.put("apiBaseUrl", remoteApiBaseUrl);
+                }
                 if (highlightsBn != null) {
                     out.put("highlightsBn", highlightsBn);
                 }
@@ -588,6 +601,9 @@ public class AppUpdaterPlugin extends Plugin {
                 conn.disconnect();
                 if (location == null || location.trim().isEmpty()) {
                     throw new IOException("Redirect without Location header.");
+                }
+                if (location.contains("__cookie_check")) {
+                    throw new IOException("Endpoint is behind private preview cookie gate.");
                 }
                 current = new URL(url, location).toString();
                 continue;

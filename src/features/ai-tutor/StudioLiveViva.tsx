@@ -16,6 +16,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { api } from '../../services/api';
+import { resolveWsUrl } from '../../utils/nativeBridge';
 import { formatNum } from '../../localization/translations';
 import { buildStudentContext } from '../../utils/studentContext';
 import type { StudioVivaQuestion, UserProfile } from '../../types';
@@ -353,8 +354,7 @@ export const StudioLiveViva: React.FC<StudioLiveVivaProps> = ({
     if (inCtx.state === 'suspended') void inCtx.resume().catch(() => undefined);
     inCtxRef.current = inCtx;
 
-    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const ws = new WebSocket(`${proto}//${window.location.host}/api/live-viva`);
+    const ws = new WebSocket(resolveWsUrl('/api/live-viva'));
     wsRef.current = ws;
 
     ws.onopen = () => {

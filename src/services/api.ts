@@ -1,7 +1,20 @@
 import { auth } from './firebase';
 import type { RagQueryContextPayload } from '../utils/clientRag';
-import { resolveApiUrl } from '../utils/nativeBridge';
+import { getApiBaseUrl, isNativeAndroidApp, isPreviewProxyUrl, resolveApiUrl } from '../utils/nativeBridge';
 import type { ReferenceImageItem, SkillAppId, StudioArtifactPayload, StudioArtifactType, TutorPluginId } from '../types';
+
+function formatNativeFetchError(err: unknown): Error {
+  if (isNativeAndroidApp() && err instanceof TypeError) {
+    const base = getApiBaseUrl();
+    if (isPreviewProxyUrl(base)) {
+      return new Error(
+        'APK থেকে প্রাইভেট প্রিভিউ সার্ভারে (ais-pre) সংযোগ ব্লক হচ্ছে। অ্যাপটি Publish করে পাবলিক লিংক GitHub Secret (VITE_API_BASE_URL)-এ দিন।'
+      );
+    }
+    return new Error('সার্ভারে সংযোগ করা যায়নি। ইন্টারনেট সংযোগ বা সার্ভারের অবস্থা পরীক্ষা করে আবার চেষ্টা করুন।');
+  }
+  return err instanceof Error ? err : new Error(String(err));
+}
 
 async function buildHeaders(extra?: Record<string, string>): Promise<Record<string, string>> {
   const headers: Record<string, string> = {
@@ -23,10 +36,15 @@ async function buildHeaders(extra?: Record<string, string>): Promise<Record<stri
 }
 
 async function requestJson<T>(url: string, init?: RequestInit, allowRetry = true): Promise<T> {
-  const res = await fetch(resolveApiUrl(url), {
-    ...init,
-    headers: await buildHeaders(init?.headers as Record<string, string> | undefined),
-  });
+  let res: Response;
+  try {
+    res = await fetch(resolveApiUrl(url), {
+      ...init,
+      headers: await buildHeaders(init?.headers as Record<string, string> | undefined),
+    });
+  } catch (err) {
+    throw formatNativeFetchError(err);
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const errPayload = data as { error?: string; retryAfterSeconds?: number };
@@ -279,12 +297,17 @@ export const api = {
     signal?: AbortSignal
   ) => {
     const runStream = async (allowRetry: boolean): Promise<void> => {
-      const res = await fetch(resolveApiUrl('/api/ai/tutor/stream'), {
-        method: 'POST',
-        headers: await buildHeaders(),
-        body: JSON.stringify(payload),
-        signal,
-      });
+      let res: Response;
+      try {
+        res = await fetch(resolveApiUrl('/api/ai/tutor/stream'), {
+          method: 'POST',
+          headers: await buildHeaders(),
+          body: JSON.stringify(payload),
+          signal,
+        });
+      } catch (err) {
+        throw formatNativeFetchError(err);
+      }
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string; retryAfterSeconds?: number };
         if (allowRetry && res.status === 429 && typeof data.retryAfterSeconds === 'number' && !signal?.aborted) {
