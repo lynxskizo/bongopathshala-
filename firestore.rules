@@ -1,0 +1,533 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwnerId(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        (request.auth.token.email == 'lynxocrates@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isTeacherOrAdmin() {
+      return isAdmin() || (
+        isVerified() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['teacher', 'moderator', 'admin', 'super_admin']
+      );
+    }
+
+    function isModeratorOrAdmin() {
+      return isAdmin() || (
+        isVerified() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['moderator', 'admin', 'super_admin']
+      );
+    }
+
+    function isStringBounded(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(d) {
+      return d.keys().hasAll(['uid', 'fullName', 'email', 'role', 'preferredLanguage', 'onboardingComplete', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['uid', 'fullName', 'email', 'photoURL', 'role', 'educationLevel', 'classId', 'groupName', 'educationBoard', 'targetExam', 'targetYear', 'dailyGoalMinutes', 'bio', 'institution', 'preferredLanguage', 'themeId', 'colorMode', 'onboardingComplete', 'suspended', 'selectedSubjects', 'createdAt', 'updatedAt'])
+        && isStringBounded(d.uid, 1, 128)
+        && isStringBounded(d.fullName, 1, 120)
+        && isStringBounded(d.email, 3, 200)
+        && d.role in ['student', 'teacher', 'moderator', 'admin', 'super_admin']
+        && d.preferredLanguage in ['bn', 'en']
+        && d.onboardingComplete is bool
+        && (!('photoURL' in d) || isStringBounded(d.photoURL, 0, 25000))
+        && (!('educationLevel' in d) || isStringBounded(d.educationLevel, 0, 64))
+        && (!('classId' in d) || isStringBounded(d.classId, 0, 64))
+        && (!('groupName' in d) || isStringBounded(d.groupName, 0, 64))
+        && (!('educationBoard' in d) || isStringBounded(d.educationBoard, 0, 64))
+        && (!('targetExam' in d) || isStringBounded(d.targetExam, 0, 64))
+        && (!('targetYear' in d) || isStringBounded(d.targetYear, 0, 16))
+        && (!('dailyGoalMinutes' in d) || (d.dailyGoalMinutes is number && d.dailyGoalMinutes >= 15 && d.dailyGoalMinutes <= 600))
+        && (!('bio' in d) || isStringBounded(d.bio, 0, 240))
+        && (!('institution' in d) || isStringBounded(d.institution, 0, 160))
+        && (!('themeId' in d) || d.themeId in ['bw', 'ocean', 'orange', 'green-red'])
+        && (!('colorMode' in d) || d.colorMode in ['light', 'dark'])
+        && (!('suspended' in d) || d.suspended is bool)
+        && (!('selectedSubjects' in d) || (d.selectedSubjects is list && d.selectedSubjects.size() <= 20 && (d.selectedSubjects.size() == 0 || d.selectedSubjects[0] is string)));
+    }
+
+    function isValidLesson(d) {
+      return d.keys().hasAll(['titleBn', 'titleEn', 'subjectId', 'classId', 'verificationStatus', 'published', 'authorId', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['titleBn', 'titleEn', 'educationLevel', 'classId', 'groupName', 'subjectId', 'chapterId', 'contentBn', 'contentEn', 'summaryBn', 'summaryEn', 'durationMinutes', 'sourceRef', 'verificationStatus', 'published', 'authorId', 'createdAt', 'updatedAt'])
+        && isStringBounded(d.titleBn, 1, 200)
+        && isStringBounded(d.titleEn, 1, 200)
+        && isStringBounded(d.subjectId, 1, 64)
+        && isStringBounded(d.classId, 1, 64)
+        && d.verificationStatus in ['sample', 'pending_review', 'verified']
+        && d.published is bool
+        && isStringBounded(d.authorId, 1, 128)
+        && (!('contentBn' in d) || isStringBounded(d.contentBn, 0, 20000))
+        && (!('contentEn' in d) || isStringBounded(d.contentEn, 0, 20000))
+        && (!('summaryBn' in d) || isStringBounded(d.summaryBn, 0, 2000))
+        && (!('summaryEn' in d) || isStringBounded(d.summaryEn, 0, 2000))
+        && (!('sourceRef' in d) || isStringBounded(d.sourceRef, 0, 240))
+        && (!('durationMinutes' in d) || (d.durationMinutes is number && d.durationMinutes >= 1 && d.durationMinutes <= 300));
+    }
+
+    function isValidNote(d) {
+      return d.keys().hasAll(['ownerId', 'title', 'content', 'subject', 'pinned', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['ownerId', 'title', 'content', 'subject', 'chapter', 'pinned', 'createdAt', 'updatedAt'])
+        && d.ownerId == request.auth.uid
+        && isStringBounded(d.title, 1, 200)
+        && isStringBounded(d.content, 0, 15000)
+        && isStringBounded(d.subject, 1, 100)
+        && (!('chapter' in d) || isStringBounded(d.chapter, 0, 120))
+        && d.pinned is bool;
+    }
+
+    function isValidTask(d) {
+      return d.keys().hasAll(['ownerId', 'title', 'subject', 'dueDate', 'priority', 'completed', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['ownerId', 'title', 'subject', 'dueDate', 'priority', 'completed', 'durationMinutes', 'createdAt', 'updatedAt'])
+        && d.ownerId == request.auth.uid
+        && isStringBounded(d.title, 1, 200)
+        && isStringBounded(d.subject, 1, 100)
+        && isStringBounded(d.dueDate, 1, 32)
+        && d.priority in ['low', 'medium', 'high']
+        && d.completed is bool
+        && (!('durationMinutes' in d) || (d.durationMinutes is number && d.durationMinutes >= 5 && d.durationMinutes <= 600));
+    }
+
+    function isValidFlashcard(d) {
+      return d.keys().hasAll(['ownerId', 'subject', 'front', 'back', 'easeFactor', 'intervalDays', 'repetitions', 'nextReviewAt', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['ownerId', 'subject', 'front', 'back', 'easeFactor', 'intervalDays', 'repetitions', 'nextReviewAt', 'createdAt', 'updatedAt'])
+        && d.ownerId == request.auth.uid
+        && isStringBounded(d.subject, 1, 100)
+        && isStringBounded(d.front, 1, 1000)
+        && isStringBounded(d.back, 1, 3000)
+        && d.easeFactor is number && d.easeFactor >= 1.3 && d.easeFactor <= 4.0
+        && d.intervalDays is number && d.intervalDays >= 0 && d.intervalDays <= 3650
+        && d.repetitions is number && d.repetitions >= 0 && d.repetitions <= 500;
+    }
+
+    function isValidExamAttempt(d) {
+      return d.keys().hasAll(['ownerId', 'examId', 'examTitle', 'totalQuestions', 'status', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['ownerId', 'examId', 'examTitle', 'subject', 'totalQuestions', 'attemptedCount', 'correctCount', 'percentage', 'timeTakenSeconds', 'status', 'createdAt', 'updatedAt'])
+        && d.ownerId == request.auth.uid
+        && isStringBounded(d.examId, 1, 128)
+        && isStringBounded(d.examTitle, 1, 200)
+        && d.totalQuestions is number && d.totalQuestions >= 1 && d.totalQuestions <= 200
+        && d.status in ['in_progress', 'submitted']
+        && (!('correctCount' in d) || (d.correctCount is number && d.correctCount >= 0 && d.correctCount <= 200))
+        && (!('percentage' in d) || (d.percentage is number && d.percentage >= 0 && d.percentage <= 100))
+        && (!('timeTakenSeconds' in d) || (d.timeTakenSeconds is number && d.timeTakenSeconds >= 0 && d.timeTakenSeconds <= 18000));
+    }
+
+    function isValidPost(d) {
+      return d.keys().hasAll(['authorId', 'authorName', 'authorRole', 'title', 'body', 'subject', 'status', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['authorId', 'authorName', 'authorRole', 'title', 'body', 'subject', 'classLabel', 'status', 'createdAt', 'updatedAt'])
+        && isStringBounded(d.authorId, 1, 128)
+        && isStringBounded(d.authorName, 1, 120)
+        && d.authorRole in ['student', 'teacher', 'moderator', 'admin', 'super_admin']
+        && isStringBounded(d.title, 3, 200)
+        && isStringBounded(d.body, 5, 5000)
+        && isStringBounded(d.subject, 1, 100)
+        && d.status in ['published', 'hidden', 'removed'];
+    }
+
+    function isValidComment(d, postId) {
+      return d.keys().hasAll(['postId', 'authorId', 'authorName', 'body', 'createdAt'])
+        && d.keys().hasOnly(['postId', 'authorId', 'authorName', 'authorRole', 'body', 'createdAt'])
+        && d.postId == postId
+        && d.authorId == request.auth.uid
+        && isStringBounded(d.authorName, 1, 120)
+        && isStringBounded(d.body, 1, 2000);
+    }
+
+    function isValidReport(d) {
+      return d.keys().hasAll(['reporterId', 'targetType', 'targetId', 'reason', 'status', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['reporterId', 'targetType', 'targetId', 'reason', 'status', 'createdAt', 'updatedAt'])
+        && d.reporterId == request.auth.uid
+        && d.targetType in ['post', 'comment', 'lesson', 'question', 'ai_answer']
+        && isStringBounded(d.targetId, 1, 128)
+        && isStringBounded(d.reason, 3, 1000)
+        && d.status in ['open', 'reviewed', 'resolved', 'dismissed'];
+    }
+
+    function isValidLessonProgress(d) {
+      return d.keys().hasAll(['ownerId', 'lessonId', 'subjectId', 'completed', 'updatedAt'])
+        && d.keys().hasOnly(['ownerId', 'lessonId', 'subjectId', 'completed', 'studyMinutes', 'updatedAt'])
+        && d.ownerId == request.auth.uid
+        && isStringBounded(d.lessonId, 1, 128)
+        && isStringBounded(d.subjectId, 1, 64)
+        && d.completed is bool
+        && (!('studyMinutes' in d) || (d.studyMinutes is number && d.studyMinutes >= 0 && d.studyMinutes <= 600));
+    }
+
+    function isValidBookmark(d) {
+      return d.keys().hasAll(['ownerId', 'itemType', 'itemId', 'title', 'createdAt'])
+        && d.keys().hasOnly(['ownerId', 'itemType', 'itemId', 'title', 'createdAt'])
+        && d.ownerId == request.auth.uid
+        && d.itemType in ['lesson', 'question', 'resource', 'post']
+        && isStringBounded(d.itemId, 1, 128)
+        && isStringBounded(d.title, 1, 200);
+    }
+
+    function isValidAIProject(d) {
+      return d.keys().hasAll(['ownerId', 'name', 'subject', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['ownerId', 'name', 'subject', 'instructions', 'referenceNote', 'color', 'createdAt', 'updatedAt'])
+        && d.ownerId == request.auth.uid
+        && isStringBounded(d.name, 1, 80)
+        && isStringBounded(d.subject, 1, 64)
+        && (!('instructions' in d) || isStringBounded(d.instructions, 0, 2000))
+        && (!('referenceNote' in d) || isStringBounded(d.referenceNote, 0, 6000))
+        && (!('color' in d) || isStringBounded(d.color, 0, 32));
+    }
+
+    function isValidAISession(d) {
+      return d.keys().hasAll(['ownerId', 'title', 'subject', 'language', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['ownerId', 'title', 'subject', 'language', 'projectId', 'messageCount', 'messages', 'pinned', 'createdAt', 'updatedAt'])
+        && d.ownerId == request.auth.uid
+        && isStringBounded(d.title, 1, 160)
+        && isStringBounded(d.subject, 1, 64)
+        && d.language in ['bn', 'en']
+        && (!('projectId' in d) || isStringBounded(d.projectId, 0, 128))
+        && (!('pinned' in d) || d.pinned is bool)
+        && (!('messages' in d) || (d.messages is list && d.messages.size() <= 40));
+    }
+
+    function isValidNotification(d) {
+      return d.keys().hasAll(['ownerId', 'titleBn', 'titleEn', 'category', 'read', 'createdAt'])
+        && d.keys().hasOnly(['ownerId', 'titleBn', 'titleEn', 'bodyBn', 'bodyEn', 'category', 'read', 'createdAt'])
+        && isStringBounded(d.ownerId, 1, 128)
+        && isStringBounded(d.titleBn, 1, 160)
+        && isStringBounded(d.titleEn, 1, 160)
+        && d.category in ['reminder', 'exam', 'teacher', 'community', 'system']
+        && d.read is bool;
+    }
+
+    function isValidResource(d) {
+      return d.keys().hasAll(['titleBn', 'titleEn', 'category', 'subject', 'verificationStatus', 'authorId', 'createdAt'])
+        && d.keys().hasOnly(['titleBn', 'titleEn', 'description', 'category', 'subject', 'classLabel', 'sourceUrl', 'verificationStatus', 'authorId', 'createdAt'])
+        && isStringBounded(d.titleBn, 1, 200)
+        && isStringBounded(d.titleEn, 1, 200)
+        && isStringBounded(d.category, 1, 64)
+        && isStringBounded(d.subject, 1, 100)
+        && d.verificationStatus in ['sample', 'official_link', 'verified']
+        && isStringBounded(d.authorId, 1, 128)
+        && (!('sourceUrl' in d) || isStringBounded(d.sourceUrl, 0, 500));
+    }
+
+    function isValidQuestion(d) {
+      return d.keys().hasAll(['subject', 'questionType', 'difficulty', 'promptBn', 'verificationStatus', 'authorId', 'createdAt'])
+        && d.keys().hasOnly(['educationLevel', 'classLabel', 'subject', 'chapter', 'questionType', 'difficulty', 'promptBn', 'promptEn', 'options', 'source', 'verificationStatus', 'authorId', 'createdAt'])
+        && isStringBounded(d.subject, 1, 100)
+        && d.questionType in ['mcq', 'short', 'creative', 'written', 'true_false']
+        && d.difficulty in ['easy', 'medium', 'hard']
+        && isStringBounded(d.promptBn, 1, 2000)
+        && d.verificationStatus in ['sample', 'pending_review', 'verified']
+        && isStringBounded(d.authorId, 1, 128)
+        && (!('options' in d) || (d.options is list && d.options.size() <= 6));
+    }
+
+    function isValidTeacherVerification(d) {
+      return d.keys().hasAll(['applicantId', 'fullName', 'institution', 'subjects', 'status', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['applicantId', 'fullName', 'institution', 'subjects', 'credentialsNote', 'status', 'createdAt', 'updatedAt'])
+        && isStringBounded(d.applicantId, 1, 128)
+        && isStringBounded(d.fullName, 1, 120)
+        && isStringBounded(d.institution, 1, 160)
+        && isStringBounded(d.subjects, 1, 300)
+        && d.status in ['pending', 'approved', 'rejected'];
+    }
+
+    function isValidAuditLog(d) {
+      return d.keys().hasAll(['actorId', 'action', 'targetCollection', 'targetId', 'createdAt'])
+        && d.keys().hasOnly(['actorId', 'action', 'targetCollection', 'targetId', 'details', 'createdAt'])
+        && d.actorId == request.auth.uid
+        && isStringBounded(d.action, 1, 120)
+        && isStringBounded(d.targetCollection, 1, 64)
+        && isStringBounded(d.targetId, 1, 128);
+    }
+
+    // --- Collection Rules ---
+
+    // Health check doc used strictly by startup testConnection()
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Users (PII isolated to owner or admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwnerId(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(userId) && isOwnerId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && (incoming().role == 'student' || isAdmin())
+        && (!('suspended' in incoming()) || incoming().suspended == false);
+      allow update: if isValidId(userId) && isValidUserProfile(incoming()) && (
+        (isAdmin() && incoming().uid == existing().uid && incoming().createdAt == existing().createdAt) ||
+        (isOwnerId(userId)
+          && incoming().uid == existing().uid
+          && incoming().role == existing().role
+          && incoming().email == existing().email
+          && incoming().createdAt == existing().createdAt
+          && (!('suspended' in incoming()) || incoming().suspended == existing().suspended)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'photoURL', 'educationLevel', 'classId', 'groupName', 'educationBoard', 'targetExam', 'targetYear', 'dailyGoalMinutes', 'bio', 'institution', 'preferredLanguage', 'themeId', 'colorMode', 'onboardingComplete', 'selectedSubjects', 'updatedAt']))
+      );
+      allow delete: if isValidId(userId) && (isOwnerId(userId) || isAdmin());
+    }
+
+    // Admin membership lookup (managed strictly by existing admins)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwnerId(adminId) || isAdmin());
+      allow list, create, update, delete: if isAdmin();
+    }
+
+    // Lessons (published readable by signed-in/public; managed by teachers/admins)
+    match /lessons/{lessonId} {
+      allow get: if isValidId(lessonId) && (existing().published == true || isTeacherOrAdmin());
+      allow list: if existing().published == true || isTeacherOrAdmin();
+      allow create: if isTeacherOrAdmin() && isValidId(lessonId) && isValidLesson(incoming())
+        && incoming().authorId == request.auth.uid;
+      allow update: if isValidId(lessonId) && isValidLesson(incoming()) && (
+        isAdmin() ||
+        (isTeacherOrAdmin() && existing().authorId == request.auth.uid && incoming().authorId == existing().authorId && incoming().createdAt == existing().createdAt)
+      );
+      allow delete: if isValidId(lessonId) && isAdmin();
+    }
+
+    // Lesson Progress (owner-only)
+    match /lesson_progress/{progressId} {
+      allow get: if isSignedIn() && isValidId(progressId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(progressId) && isValidLessonProgress(incoming());
+      allow update: if isVerified() && isValidId(progressId) && isValidLessonProgress(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().lessonId == existing().lessonId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'studyMinutes', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(progressId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Notes (strictly private to owner)
+    match /notes/{noteId} {
+      allow get: if isSignedIn() && isValidId(noteId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(noteId) && isValidNote(incoming());
+      allow update: if isVerified() && isValidId(noteId) && isValidNote(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'subject', 'chapter', 'pinned', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(noteId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Tasks (strictly private to owner)
+    match /tasks/{taskId} {
+      allow get: if isSignedIn() && isValidId(taskId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(taskId) && isValidTask(incoming());
+      allow update: if isVerified() && isValidId(taskId) && isValidTask(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subject', 'dueDate', 'priority', 'completed', 'durationMinutes', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(taskId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Flashcards (strictly private to owner)
+    match /flashcards/{cardId} {
+      allow get: if isSignedIn() && isValidId(cardId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(cardId) && isValidFlashcard(incoming());
+      allow update: if isVerified() && isValidId(cardId) && isValidFlashcard(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['subject', 'front', 'back', 'easeFactor', 'intervalDays', 'repetitions', 'nextReviewAt', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(cardId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Exam attempts (terminal state lock once submitted; owner reads own, admin reads all)
+    match /exam_attempts/{attemptId} {
+      allow get: if isSignedIn() && isValidId(attemptId) && (isOwnerId(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(attemptId) && isValidExamAttempt(incoming());
+      allow update: if isValidId(attemptId) && isValidExamAttempt(incoming()) && (
+        isAdmin() ||
+        (isVerified() && existing().ownerId == request.auth.uid && existing().status == 'in_progress'
+          && incoming().ownerId == existing().ownerId
+          && incoming().examId == existing().examId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['attemptedCount', 'correctCount', 'percentage', 'timeTakenSeconds', 'status', 'updatedAt']))
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Community posts (public/signed-in published read, owner create/update/delete, moderator hide/remove)
+    match /community_posts/{postId} {
+      allow get: if isValidId(postId) && (existing().status == 'published' || isOwnerId(existing().authorId) || isModeratorOrAdmin());
+      allow list: if existing().status == 'published' || isModeratorOrAdmin();
+      allow create: if isVerified() && isValidId(postId) && isValidPost(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().status == 'published'
+        && (incoming().authorRole == 'student' || isTeacherOrAdmin());
+      allow update: if isValidId(postId) && isValidPost(incoming()) && (
+        isModeratorOrAdmin() ||
+        (isVerified() && existing().authorId == request.auth.uid
+          && incoming().authorId == existing().authorId
+          && incoming().authorRole == existing().authorRole
+          && incoming().status == existing().status
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'subject', 'classLabel', 'updatedAt']))
+      );
+      allow delete: if isValidId(postId) && (isOwnerId(existing().authorId) || isModeratorOrAdmin());
+
+      // Nested comments with Master Gate checking parent post
+      match /comments/{commentId} {
+        allow get: if isValidId(postId) && isValidId(commentId) && exists(/databases/$(database)/documents/community_posts/$(postId));
+        allow list: if exists(/databases/$(database)/documents/community_posts/$(postId));
+        allow create: if isVerified() && isValidId(postId) && isValidId(commentId)
+          && exists(/databases/$(database)/documents/community_posts/$(postId))
+          && get(/databases/$(database)/documents/community_posts/$(postId)).data.status == 'published'
+          && isValidComment(incoming(), postId);
+        allow delete: if isValidId(postId) && isValidId(commentId) && (isOwnerId(existing().authorId) || isModeratorOrAdmin());
+      }
+    }
+
+    // Reports (any verified user can report; only moderators/admins read & resolve)
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && (isOwnerId(existing().reporterId) || isModeratorOrAdmin());
+      allow list: if isModeratorOrAdmin();
+      allow create: if isVerified() && isValidId(reportId) && isValidReport(incoming()) && incoming().status == 'open';
+      allow update: if isModeratorOrAdmin() && isValidId(reportId) && isValidReport(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isAdmin();
+    }
+
+    // Bookmarks (owner-only)
+    match /bookmarks/{bookmarkId} {
+      allow get: if isValidId(bookmarkId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(bookmarkId) && isValidBookmark(incoming());
+      allow delete: if isVerified() && isValidId(bookmarkId) && existing().ownerId == request.auth.uid;
+    }
+
+    // AI Tutor study projects (owner-only)
+    match /ai_projects/{projectId} {
+      allow get: if isValidId(projectId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(projectId) && isValidAIProject(incoming());
+      allow update: if isVerified() && isValidId(projectId) && isValidAIProject(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'subject', 'instructions', 'referenceNote', 'color', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+    }
+
+    // AI Tutor sessions (owner-only)
+    match /ai_sessions/{sessionId} {
+      allow get: if isValidId(sessionId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(sessionId) && isValidAISession(incoming());
+      allow update: if isVerified() && isValidId(sessionId) && isValidAISession(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subject', 'language', 'projectId', 'messageCount', 'messages', 'pinned', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(sessionId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Notifications (owner can read/mark read/delete; admin creates)
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isAdmin() && isValidId(notificationId) && isValidNotification(incoming());
+      allow update: if isVerified() && isValidId(notificationId) && isValidNotification(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isVerified() && isValidId(notificationId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Digital library resources
+    match /resources/{resourceId} {
+      allow get: if isValidId(resourceId) && isSignedIn();
+      allow list: if existing().verificationStatus in ['sample', 'official_link', 'verified'];
+      allow create: if isTeacherOrAdmin() && isValidId(resourceId) && isValidResource(incoming())
+        && incoming().authorId == request.auth.uid;
+      allow update: if isAdmin() && isValidId(resourceId) && isValidResource(incoming());
+      allow delete: if isAdmin() && isValidId(resourceId);
+    }
+
+    // Question bank (public items WITHOUT answer keys)
+    match /questions/{questionId} {
+      allow get: if isValidId(questionId);
+      allow list: if existing().verificationStatus in ['sample', 'pending_review', 'verified'];
+      allow create: if isTeacherOrAdmin() && isValidId(questionId) && isValidQuestion(incoming())
+        && incoming().authorId == request.auth.uid;
+      allow update: if isAdmin() && isValidId(questionId) && isValidQuestion(incoming());
+      allow delete: if isAdmin() && isValidId(questionId);
+    }
+
+    // Protected answer keys: strictly hidden from students
+    match /question_keys/{questionId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Teacher verification applications
+    match /teacher_verifications/{verificationId} {
+      allow get: if isValidId(verificationId) && (isOwnerId(existing().applicantId) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && existing().applicantId == request.auth.uid);
+      allow create: if isVerified() && isValidId(verificationId) && isValidTeacherVerification(incoming())
+        && incoming().applicantId == request.auth.uid
+        && incoming().status == 'pending';
+      allow update: if isAdmin() && isValidId(verificationId) && isValidTeacherVerification(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isAdmin();
+    }
+
+    // Immutable Audit Logs (append-only for admins)
+    match /audit_logs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() && isValidId(logId) && isValidAuditLog(incoming());
+      allow update, delete: if false;
+    }
+
+    // System Configuration
+    match /system_config/{configId} {
+      allow get: if isSignedIn();
+      allow list, create, update, delete: if isAdmin();
+    }
+  }
+}
