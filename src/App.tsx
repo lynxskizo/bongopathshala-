@@ -1588,7 +1588,13 @@ const AppShell: React.FC = () => {
           {/* Right Main Column */}
           <div className="flex-1 flex flex-col min-w-0 w-full">
             {/* Detached Floating Liquid Glass Top Header */}
-            <header className="glass-nav sticky top-3 z-30 mx-2.5 sm:mx-3 lg:mx-5 mt-3 h-14 lg:h-16 px-2.5 sm:px-4 rounded-3xl flex items-center justify-between gap-1.5 sm:gap-2 min-w-0">
+            <header
+              className="glass-nav sticky z-30 mx-2.5 sm:mx-3 lg:mx-5 h-14 lg:h-16 px-2.5 sm:px-4 rounded-3xl flex items-center justify-between gap-1.5 sm:gap-2 min-w-0"
+              style={{
+                top: 'max(0.75rem, env(safe-area-inset-top, 0px))',
+                marginTop: 'max(0.75rem, env(safe-area-inset-top, 0px))',
+              }}
+            >
               <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
                 <button
                   onClick={() => setDrawerOpen(true)}

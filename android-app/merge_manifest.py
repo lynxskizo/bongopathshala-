@@ -39,6 +39,20 @@ def merge_manifest(path: str) -> None:
             el = ET.Element("uses-permission", {attr("name"): perm})
             root.insert(0, el)
 
+    has_launcher_query = False
+    for q in root.findall("queries"):
+        for intent in q.findall("intent"):
+            actions = [a.attrib.get(attr("name")) for a in intent.findall("action")]
+            cats = [c.attrib.get(attr("name")) for c in intent.findall("category")]
+            if "android.intent.action.MAIN" in actions and "android.intent.category.LAUNCHER" in cats:
+                has_launcher_query = True
+    if not has_launcher_query:
+        queries_el = ET.Element("queries")
+        intent_el = ET.SubElement(queries_el, "intent")
+        ET.SubElement(intent_el, "action", {attr("name"): "android.intent.action.MAIN"})
+        ET.SubElement(intent_el, "category", {attr("name"): "android.intent.category.LAUNCHER"})
+        root.insert(0, queries_el)
+
     app = root.find("application")
     if app is None:
         raise RuntimeError("No <application> element found in AndroidManifest.xml")

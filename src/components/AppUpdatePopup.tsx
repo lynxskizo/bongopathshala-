@@ -4,6 +4,7 @@ import { APP_VERSION } from '../../shared/appVersion';
 import { ModalPortal } from './ModalPortal';
 import { dismissPWAUpdate, usePWAInstall } from '../hooks/usePWAInstall';
 import { api } from '../services/api';
+import { isNativeAndroidApp } from '../utils/nativeBridge';
 import { readUpdateGuardState, shouldShowServerUpdate } from '../utils/pwaUpdateGuard';
 
 interface ServerUpdateInfo {
@@ -21,12 +22,14 @@ interface AppUpdatePopupProps {
 
 export const AppUpdatePopup: React.FC<AppUpdatePopupProps> = ({ lang }) => {
   const isBn = lang === 'bn';
+  const isNative = isNativeAndroidApp();
   const { hasUpdate, applyUpdate } = usePWAInstall();
   const [serverUpdate, setServerUpdate] = useState<ServerUpdateInfo | null>(null);
   const [dismissed, setDismissed] = useState(false);
   const [updating, setUpdating] = useState(false);
 
   useEffect(() => {
+    if (isNative) return;
     let active = true;
     const checkVersion = async () => {
       try {
@@ -51,7 +54,7 @@ export const AppUpdatePopup: React.FC<AppUpdatePopupProps> = ({ lang }) => {
     };
   }, []);
 
-  const showPopup = !dismissed && (hasUpdate || Boolean(serverUpdate));
+  const showPopup = !isNative && !dismissed && (hasUpdate || Boolean(serverUpdate));
   if (!showPopup) return null;
 
   const activeVersion = serverUpdate?.version || APP_VERSION;

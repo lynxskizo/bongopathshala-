@@ -29,7 +29,7 @@ jobs:
       - name: Build web bundle
         run: npm run build
 
-      - name: Add Capacitor Android & native Focus Shield services
+      - name: Add Capacitor Android, custom icon & native Focus Shield bridge
         run: |
           npm install --legacy-peer-deps --no-audit --no-fund @capacitor/core@9 @capacitor/cli@9 @capacitor/android@9
           cp android-app/capacitor.config.json capacitor.config.json
@@ -37,7 +37,10 @@ jobs:
           npx cap add android
           npx cap sync android
           mkdir -p android/app/src/main/java/com/bongopathshala/app/focusshield
+          cp android-app/MainActivity.java android/app/src/main/java/com/bongopathshala/app/MainActivity.java
           cp android-app/focusshield/*.java android/app/src/main/java/com/bongopathshala/app/focusshield/
+          python3 -m pip install --quiet pillow
+          python3 android-app/generate_icons.py android/app/src/main/res public/pwa-512x512.png
           python3 android-app/merge_manifest.py android/app/src/main/AndroidManifest.xml
           chmod +x android/gradlew
 

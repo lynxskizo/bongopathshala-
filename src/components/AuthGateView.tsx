@@ -15,6 +15,7 @@ import { useApp } from '../contexts/AppContext';
 import { BrandWordmark } from './BrandWordmark';
 import { GoogleMark } from './GoogleMark';
 import { PWAInstallButton } from './PWAInstallButton';
+import { isNativeAndroidApp } from '../utils/nativeBridge';
 import { ThemeId } from '../types';
 
 export const AuthGateView: React.FC = () => {
@@ -36,6 +37,7 @@ export const AuthGateView: React.FC = () => {
     clearPendingGoogleLink,
   } = useApp();
 
+  const isNative = isNativeAndroidApp();
   const [mode, setMode] = useState<'login' | 'register' | 'reset'>('login');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -119,24 +121,39 @@ export const AuthGateView: React.FC = () => {
   const errorText = localError || authError;
 
   return (
-    <div className="min-h-screen flex flex-col p-3 md:p-5 gap-5" style={{ background: 'var(--bg-canvas)', color: 'var(--text-primary)' }}>
-      {/* Detached floating top header */}
-      <header className="glass-surface max-w-6xl w-full mx-auto rounded-3xl px-4 md:px-6 h-16 flex items-center justify-between gap-4">
-        <BrandWordmark />
-        <div className="flex items-center gap-2 shrink-0">
+    <div
+      className="min-h-screen flex flex-col px-3 sm:px-5 gap-4 sm:gap-5 overflow-x-clip"
+      style={{
+        background: 'var(--bg-canvas)',
+        color: 'var(--text-primary)',
+        paddingTop: 'max(0.75rem, env(safe-area-inset-top, 0px))',
+        paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom, 0px))',
+      }}
+    >
+      {/* Detached floating top header (fits cleanly on 360px phones) */}
+      <header className="glass-surface max-w-6xl w-full mx-auto rounded-3xl px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 min-w-0">
+        <div className="min-w-0 shrink">
+          <div className="sm:hidden">
+            <BrandWordmark compact />
+          </div>
+          <div className="hidden sm:block">
+            <BrandWordmark />
+          </div>
+        </div>
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setLang(lang === 'bn' ? 'en' : 'bn')}
-            className="btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs whitespace-nowrap shrink-0 cursor-pointer"
+            className="btn-secondary inline-flex items-center gap-1 px-2.5 sm:px-3.5 py-2 rounded-2xl text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
             aria-label="Toggle language"
           >
-            <Globe className="w-4 h-4" strokeWidth={2.4} />
+            <Globe className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" strokeWidth={2.4} />
             <span>{lang === 'bn' ? 'EN' : 'বাংলা'}</span>
           </button>
           <button
             type="button"
             onClick={toggleColorMode}
-            className="btn-secondary p-2.5 rounded-2xl cursor-pointer shrink-0"
+            className="btn-secondary p-2 sm:p-2.5 rounded-2xl cursor-pointer shrink-0"
             aria-label="Toggle light/dark mode"
           >
             {colorMode === 'dark' ? <Sun className="w-4 h-4" strokeWidth={2.4} /> : <Moon className="w-4 h-4" strokeWidth={2.4} />}
@@ -144,61 +161,81 @@ export const AuthGateView: React.FC = () => {
         </div>
       </header>
 
-      {/* Main app-style split without website photos */}
-      <main className="flex-1 max-w-6xl w-full mx-auto grid lg:grid-cols-12 gap-6 items-stretch py-2 md:py-6">
-        <div className="lg:col-span-7 flex flex-col justify-between gap-6">
-          <div className="app-surface rounded-3xl p-6 md:p-9 space-y-5">
-            <div className="w-14 h-14 rounded-2xl flex items-center justify-center" style={{ background: 'var(--accent)', color: 'var(--accent-fg)', boxShadow: 'var(--btn-shadow-primary)' }}>
-              <BookOpenCheck className="w-7 h-7" strokeWidth={2.4} />
-            </div>
-            <div className="space-y-3">
-              <p className="text-xs font-bold text-muted">
-                {t.brandBn} · {t.tagline}
-              </p>
-              <h1
-                className="font-bold tracking-tight text-primary"
-                style={{ fontSize: 'clamp(1.85rem, 3.6vw, 3rem)', lineHeight: 1.15, textWrap: 'balance' }}
-              >
-                {t.auth.heroTitle}
-              </h1>
-              <p className="text-sm md:text-base text-secondary max-w-xl leading-relaxed">
-                {t.auth.heroSubtitle}
-              </p>
-            </div>
-            <div className="pt-2">
-              <PWAInstallButton />
+      {/* Native Android app shows direct sign-in screen above the fold; web keeps full landing split */}
+      <main
+        className={`flex-1 w-full mx-auto ${
+          isNative
+            ? 'max-w-md flex flex-col justify-center gap-4 py-1'
+            : 'max-w-6xl grid lg:grid-cols-12 gap-6 items-stretch py-2 md:py-6'
+        }`}
+      >
+        {isNative ? (
+          <div className="text-center space-y-2.5 pt-1 pb-1">
+            <img
+              src="/pwa-192x192.png"
+              alt="বঙ্গ পাঠশালা"
+              className="w-16 h-16 mx-auto rounded-2xl object-cover shadow-lg ring-1 ring-black/10 dark:ring-white/15"
+            />
+            <div className="space-y-0.5">
+              <h1 className="text-xl font-bold text-primary tracking-tight">{t.brandBn}</h1>
+              <p className="text-xs font-medium text-muted">{t.tagline}</p>
             </div>
           </div>
+        ) : (
+          <div className="lg:col-span-7 flex flex-col justify-between gap-6">
+            <div className="app-surface rounded-3xl p-6 md:p-9 space-y-5">
+              <div className="w-14 h-14 rounded-2xl flex items-center justify-center" style={{ background: 'var(--accent)', color: 'var(--accent-fg)', boxShadow: 'var(--btn-shadow-primary)' }}>
+                <BookOpenCheck className="w-7 h-7" strokeWidth={2.4} />
+              </div>
+              <div className="space-y-3">
+                <p className="text-xs font-bold text-muted">
+                  {t.brandBn} · {t.tagline}
+                </p>
+                <h1
+                  className="font-bold tracking-tight text-primary"
+                  style={{ fontSize: 'clamp(1.85rem, 3.6vw, 3rem)', lineHeight: 1.15, textWrap: 'balance' }}
+                >
+                  {t.auth.heroTitle}
+                </h1>
+                <p className="text-sm md:text-base text-secondary max-w-xl leading-relaxed">
+                  {t.auth.heroSubtitle}
+                </p>
+              </div>
+              <div className="pt-2">
+                <PWAInstallButton />
+              </div>
+            </div>
 
-          <div className="grid sm:grid-cols-2 gap-4">
-            {highlights.map((item) => {
-              const Icon = item.icon;
-              return (
-                <div key={item.title} className="app-surface rounded-3xl p-5 flex items-start gap-3.5">
-                  <div className="w-11 h-11 rounded-2xl app-surface-alt flex items-center justify-center shrink-0">
-                    <Icon className="w-5 h-5 text-primary" strokeWidth={2.3} />
+            <div className="grid sm:grid-cols-2 gap-4">
+              {highlights.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div key={item.title} className="app-surface rounded-3xl p-5 flex items-start gap-3.5">
+                    <div className="w-11 h-11 rounded-2xl app-surface-alt flex items-center justify-center shrink-0">
+                      <Icon className="w-5 h-5 text-primary" strokeWidth={2.3} />
+                    </div>
+                    <div className="space-y-1 min-w-0">
+                      <h2 className="text-sm font-bold text-primary">{item.title}</h2>
+                      <p className="text-xs text-muted leading-relaxed">{item.desc}</p>
+                    </div>
                   </div>
-                  <div className="space-y-1 min-w-0">
-                    <h2 className="text-sm font-bold text-primary">{item.title}</h2>
-                    <p className="text-xs text-muted leading-relaxed">{item.desc}</p>
-                  </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Bold auth card */}
-        <div className="lg:col-span-5 flex flex-col justify-center">
-          <div className="app-surface rounded-3xl p-6 md:p-8 space-y-5">
+        <div className={isNative ? 'w-full' : 'lg:col-span-5 flex flex-col justify-center'}>
+          <div className="app-surface rounded-3xl p-5 sm:p-6 md:p-8 space-y-4 sm:space-y-5">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-xl font-bold text-primary">
+                <h2 className="text-lg sm:text-xl font-bold text-primary">
                   {mode === 'login' ? t.auth.loginTab : mode === 'register' ? t.auth.registerTab : t.auth.resetTab}
                 </h2>
                 <p className="text-xs text-muted mt-0.5">{t.brandBn} · {t.brandEn}</p>
               </div>
-              <ShieldCheck className="w-6 h-6 text-muted" strokeWidth={2.2} />
+              <ShieldCheck className="w-6 h-6 text-muted shrink-0" strokeWidth={2.2} />
             </div>
 
             <button

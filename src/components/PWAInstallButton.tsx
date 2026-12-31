@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Download, RefreshCw, Smartphone, WifiOff, X } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
+import { isNativeAndroidApp } from '../utils/nativeBridge';
 import { ModalPortal } from './ModalPortal';
 
 export const PWAInstallButton: React.FC<{ compact?: boolean; showUpdate?: boolean }> = ({
@@ -20,6 +21,10 @@ export const PWAInstallButton: React.FC<{ compact?: boolean; showUpdate?: boolea
     applyUpdate,
   } = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
+
+  if (isNativeAndroidApp()) {
+    return null;
+  }
 
   const handleInstallClick = async () => {
     if (isInstallable) {

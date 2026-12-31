@@ -1,5 +1,6 @@
 import { auth } from './firebase';
 import type { RagQueryContextPayload } from '../utils/clientRag';
+import { resolveApiUrl } from '../utils/nativeBridge';
 import type { ReferenceImageItem, SkillAppId, StudioArtifactPayload, StudioArtifactType, TutorPluginId } from '../types';
 
 async function buildHeaders(extra?: Record<string, string>): Promise<Record<string, string>> {
@@ -22,7 +23,7 @@ async function buildHeaders(extra?: Record<string, string>): Promise<Record<stri
 }
 
 async function requestJson<T>(url: string, init?: RequestInit, allowRetry = true): Promise<T> {
-  const res = await fetch(url, {
+  const res = await fetch(resolveApiUrl(url), {
     ...init,
     headers: await buildHeaders(init?.headers as Record<string, string> | undefined),
   });
@@ -278,7 +279,7 @@ export const api = {
     signal?: AbortSignal
   ) => {
     const runStream = async (allowRetry: boolean): Promise<void> => {
-      const res = await fetch('/api/ai/tutor/stream', {
+      const res = await fetch(resolveApiUrl('/api/ai/tutor/stream'), {
         method: 'POST',
         headers: await buildHeaders(),
         body: JSON.stringify(payload),
