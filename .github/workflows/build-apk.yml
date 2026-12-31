@@ -45,8 +45,13 @@ jobs:
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon --stacktrace
 
+      - name: Rename APK for clean release naming
+        run: |
+          mkdir -p build-output
+          cp android/app/build/outputs/apk/debug/app-debug.apk build-output/BongoPathshala-v1.0-debug.apk
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: bongo-pathshala-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: BongoPathshala-v1.0-debug.apk
+          path: build-output/BongoPathshala-v1.0-debug.apk
