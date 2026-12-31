@@ -83,6 +83,12 @@ export function formatFirebaseErrorMessage(
       : 'Email/Password sign-in is not enabled in Firebase Console yet. Enable it under Authentication → Sign-in method.';
   }
 
+  if (combined.includes('auth/unauthorized-domain')) {
+    return lang === 'bn'
+      ? 'এই ডোমেইনে Google পপআপ লগইন অনুমোদিত নয়। নিচের ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন অথবা Firebase Console → Authorized domains-এ localhost যুক্ত করুন।'
+      : 'Google popup sign-in is not authorized on this domain. Use Email & Password login or add localhost in Firebase Authorized domains.';
+  }
+
   if (combined.includes('auth/requires-recent-login')) {
     return lang === 'bn'
       ? 'নিরাপত্তার জন্য অনুগ্রহ করে Google বা বর্তমান পাসওয়ার্ড দিয়ে পুনরায় যাচাই করুন।'

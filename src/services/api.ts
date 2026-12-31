@@ -648,6 +648,11 @@ export const api = {
     requestJson<{
       version: string;
       releasedAt: string;
+      versionCode?: number;
+      minNativeVersionCode?: number;
+      releaseMetaUrl?: string;
+      apkUrl?: string;
+      otaUrl?: string;
       titleBn: string;
       titleEn: string;
       highlightsBn: string[];

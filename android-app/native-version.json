@@ -1,0 +1,4 @@
+{
+  "minNativeVersionCode": 101,
+  "note": "Bump minNativeVersionCode only when changing native Java files, Capacitor plugins, or AndroidManifest.xml. Web-only changes ship instantaneously via dist-ota.zip."
+}

@@ -19,6 +19,7 @@ PERMISSIONS = [
     "android.permission.RECEIVE_BOOT_COMPLETED",
     "android.permission.ANSWER_PHONE_CALLS",
     "android.permission.READ_PHONE_STATE",
+    "android.permission.REQUEST_INSTALL_PACKAGES",
 ]
 
 

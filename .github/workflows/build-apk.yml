@@ -5,6 +5,9 @@ on:
   push:
     branches: [main, master]
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -29,8 +32,36 @@ jobs:
       - name: Build web bundle
         run: npm run build
 
-      - name: Add Capacitor Android, custom icon & native Focus Shield bridge
+      - name: Prepare optional persistent signing keystore
+        id: signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "${{ runner.temp }}/release.keystore"
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "keystore_path=${{ runner.temp }}/release.keystore" >> "$GITHUB_OUTPUT"
+            echo "Persistent keystore detected — APK updates will install in-place without uninstalling."
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "keystore_path=" >> "$GITHUB_OUTPUT"
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secrets not set. Building with ephemeral debug key (future builds may ask users to uninstall once until keystore secrets are added)."
+          fi
+
+      - name: Add Capacitor Android, custom icon, updater & Focus Shield bridge
+        env:
+          APP_VERSION_CODE: ${{ github.run_number }}
+          ANDROID_KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          export APP_VERSION_CODE=$((100 + APP_VERSION_CODE))
+          echo "Resolved APP_VERSION_CODE=$APP_VERSION_CODE"
+          echo "VERSION_CODE=$APP_VERSION_CODE" >> "$GITHUB_ENV"
           npm install --legacy-peer-deps --no-audit --no-fund @capacitor/core@9 @capacitor/cli@9 @capacitor/android@9
           cp android-app/capacitor.config.json capacitor.config.json
           rm -rf android
@@ -42,19 +73,114 @@ jobs:
           python3 -m pip install --quiet pillow
           python3 android-app/generate_icons.py android/app/src/main/res public/pwa-512x512.png
           python3 android-app/merge_manifest.py android/app/src/main/AndroidManifest.xml
+          python3 android-app/patch_build_gradle.py android/app/build.gradle
           chmod +x android/gradlew
 
-      - name: Build sideloadable Debug APK
+      - name: Build Android APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
-
-      - name: Rename APK for clean release naming
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          mkdir -p build-output
-          cp android/app/build/outputs/apk/debug/app-debug.apk build-output/BongoPathshala-v1.0-debug.apk
+          if [ "${{ steps.signing.outputs.enabled }}" = "true" ]; then
+            ./gradlew assembleRelease --no-daemon --stacktrace
+          else
+            ./gradlew assembleDebug --no-daemon --stacktrace
+          fi
+
+      - name: Package APK, OTA web bundle & version.json with SHA-256
+        env:
+          REPO: ${{ github.repository }}
+          SIGNING_ENABLED: ${{ steps.signing.outputs.enabled }}
+          VERSION_CODE: ${{ env.VERSION_CODE }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, re, shutil, zipfile
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          out = Path("build-output")
+          out.mkdir(parents=True, exist_ok=True)
+
+          signing = os.environ.get("SIGNING_ENABLED") == "true"
+          candidates = (
+              [Path("android/app/build/outputs/apk/release/app-release.apk")]
+              if signing
+              else [Path("android/app/build/outputs/apk/debug/app-debug.apk")]
+          )
+          apk_src = next((p for p in candidates if p.exists()), None)
+          if apk_src is None:
+              raise FileNotFoundError(f"APK not found among {candidates}")
+          apk_dst = out / "BongoPathshala.apk"
+          shutil.copy2(apk_src, apk_dst)
+
+          # Zip dist/ with index.html directly at archive root for instant OTA swaps
+          ota_dst = out / "dist-ota.zip"
+          dist_dir = Path("dist")
+          with zipfile.ZipFile(ota_dst, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+              for f in sorted(dist_dir.rglob("*")):
+                  if f.is_file():
+                      zf.write(f, f.relative_to(dist_dir).as_posix())
+
+          def sha256(p: Path) -> str:
+              h = hashlib.sha256()
+              with p.open("rb") as fh:
+                  for chunk in iter(lambda: fh.read(65536), b""):
+                      h.update(chunk)
+              return h.hexdigest()
+
+          ver_match = re.search(
+              r"APP_VERSION\s*=\s*['\"]([^'\"]+)['\"]",
+              Path("shared/appVersion.ts").read_text(encoding="utf-8"),
+          )
+          app_version = ver_match.group(1) if ver_match else "2.5.0"
+
+          native_cfg = json.loads(Path("android-app/native-version.json").read_text(encoding="utf-8"))
+          min_native = int(native_cfg.get("minNativeVersionCode", 101))
+          version_code = int(os.environ.get("VERSION_CODE", "101"))
+          repo = os.environ["REPO"]
+          base_dl = f"https://github.com/{repo}/releases/latest/download"
+
+          meta = {
+              "version": app_version,
+              "versionCode": version_code,
+              "minNativeVersionCode": min_native,
+              "releasedAt": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+              "signedWithPersistentKey": signing,
+              "apkUrl": f"{base_dl}/BongoPathshala.apk",
+              "apkSha256": sha256(apk_dst),
+              "otaUrl": f"{base_dl}/dist-ota.zip",
+              "otaSha256": sha256(ota_dst),
+              "titleBn": f"বঙ্গ পাঠশালা v{app_version} — নতুন আপডেট প্রস্তুত!",
+              "titleEn": f"Bongo Pathshala v{app_version} — New update ready!",
+          }
+          (out / "version.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+          print(json.dumps(meta, ensure_ascii=False, indent=2))
+          PY
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: BongoPathshala-v1.0-debug.apk
-          path: build-output/BongoPathshala-v1.0-debug.apk
+          name: BongoPathshala-v${{ env.VERSION_CODE }}
+          path: |
+            build-output/BongoPathshala.apk
+            build-output/dist-ota.zip
+            build-output/version.json
+
+      - name: Publish direct update release to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-v${{ env.VERSION_CODE }}
+          name: Bongo Pathshala Build ${{ env.VERSION_CODE }}
+          make_latest: "true"
+          body: |
+            Automated build for **Bongo Pathshala** (`versionCode: ${{ env.VERSION_CODE }}`).
+            - `BongoPathshala.apk` — Direct in-place Android update package
+            - `dist-ota.zip` — Instant over-the-air web bundle (zero APK reinstall required)
+            - `version.json` — Release metadata & SHA-256 verification checksums
+            - Persistent signing enabled: `${{ steps.signing.outputs.enabled }}`
+          files: |
+            build-output/BongoPathshala.apk
+            build-output/dist-ota.zip
+            build-output/version.json

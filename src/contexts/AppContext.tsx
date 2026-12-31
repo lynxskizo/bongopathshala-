@@ -335,6 +335,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           : 'Previous sign-in request was cancelled. Please tap Sign In once.';
       case 'auth/popup-blocked':
         return currentLang === 'bn' ? 'ব্রাউজার পপআপ ব্লক করেছে। পপআপ অনুমতি দিয়ে আবার চেষ্টা করুন।' : 'Popup was blocked by your browser. Please allow popups and try again.';
+      case 'auth/unauthorized-domain':
+        return currentLang === 'bn'
+          ? 'এই অ্যান্ড্রয়েড অ্যাপে (localhost) Google পপআপ ডোমেইন অনুমোদিত নয়। এখনই লগইন করতে নিচের ইমেইল ও পাসওয়ার্ড ব্যবহার করুন (Google অ্যাকাউন্ট হলে "রিসেট" ট্যাব থেকে পাসওয়ার্ড সেট করে নিন)।'
+          : 'Google popup sign-in is not authorized for this Android app origin (localhost) yet. Sign in instantly with Email & Password below (or use the Reset tab to set a password for your Google email).';
       case 'auth/invalid-credential':
       case 'auth/wrong-password':
       case 'auth/user-not-found':
@@ -410,6 +414,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     } catch (err) {
       const code = (err as { code?: string })?.code || '';
+      const message = (err as Error)?.message || '';
+      if (code === 'auth/unauthorized-domain' || message.includes('unauthorized-domain') || message.includes('popup')) {
+        // In native WebView APK, gracefully guide user to email/password or password reset
+        const altMsg =
+          langRef.current === 'bn'
+            ? 'অ্যান্ড্রয়েড অ্যাপে Google পপআপ কাজ না করলে নিচের ইমেইল ও পাসওয়ার্ড ব্যবহার করুন (অথবা "রিসেট" ট্যাবে পাসওয়ার্ড সেট করুন)।'
+            : 'If Google popup is restricted in this app build, please use Email & Password below (or set a password via the Reset tab).';
+        setAuthError(altMsg);
+        throw new Error(altMsg);
+      }
       if (code === 'auth/account-exists-with-different-credential') {
         const pendingCred = err instanceof FirebaseError ? GoogleAuthProvider.credentialFromError(err) : null;
         const pendingEmail = (err as { customData?: { email?: string } })?.customData?.email || null;

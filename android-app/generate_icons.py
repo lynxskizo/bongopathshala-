@@ -149,6 +149,21 @@ def generate(res_dir: str, source_icon: str) -> None:
                 text = text[:idx] + inject + text[idx + len("</style>"):]
                 styles_path.write_text(text, encoding="utf-8")
 
+    # 8. Ensure FileProvider paths include cache-path updates/ so direct in-place APK install always works
+    xml_dir = res / "xml"
+    xml_dir.mkdir(parents=True, exist_ok=True)
+    file_paths_xml = xml_dir / "file_paths.xml"
+    file_paths_xml.write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<paths xmlns:android="http://schemas.android.com/apk/res/android">\n'
+        '    <external-path name="my_images" path="." />\n'
+        '    <cache-path name="my_cache_images" path="." />\n'
+        '    <cache-path name="updates" path="updates/" />\n'
+        '    <external-files-path name="downloads" path="Download/" />\n'
+        '</paths>\n',
+        encoding="utf-8",
+    )
+
     print(f"Generated Bongo Pathshala launcher icons & splash assets in {res_dir}")
 
 

@@ -170,15 +170,15 @@ export const AuthGateView: React.FC = () => {
         }`}
       >
         {isNative ? (
-          <div className="text-center space-y-2.5 pt-1 pb-1">
+          <div className="text-center space-y-1.5">
             <img
               src="/pwa-192x192.png"
               alt="বঙ্গ পাঠশালা"
-              className="w-16 h-16 mx-auto rounded-2xl object-cover shadow-lg ring-1 ring-black/10 dark:ring-white/15"
+              className="w-12 h-12 mx-auto rounded-2xl object-cover shadow-lg ring-1 ring-black/10 dark:ring-white/15"
             />
             <div className="space-y-0.5">
-              <h1 className="text-xl font-bold text-primary tracking-tight">{t.brandBn}</h1>
-              <p className="text-xs font-medium text-muted">{t.tagline}</p>
+              <h1 className="text-lg font-bold text-primary tracking-tight">{t.brandBn}</h1>
+              <p className="text-[11px] font-medium text-muted">{t.tagline}</p>
             </div>
           </div>
         ) : (
@@ -227,7 +227,7 @@ export const AuthGateView: React.FC = () => {
 
         {/* Bold auth card */}
         <div className={isNative ? 'w-full' : 'lg:col-span-5 flex flex-col justify-center'}>
-          <div className="app-surface rounded-3xl p-5 sm:p-6 md:p-8 space-y-4 sm:space-y-5">
+          <div className={`app-surface rounded-3xl ${isNative ? 'p-4 sm:p-6 space-y-3.5' : 'p-5 sm:p-6 md:p-8 space-y-4 sm:space-y-5'}`}>
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-lg sm:text-xl font-bold text-primary">
@@ -277,11 +277,13 @@ export const AuthGateView: React.FC = () => {
               </div>
             )}
 
-            <div className="flex items-center gap-3 text-xs font-semibold text-muted">
-              <div className="flex-1 h-px" style={{ background: 'var(--border-subtle)' }} />
-              <span>{lang === 'bn' ? 'অথবা ইমেইল' : 'or email'}</span>
-              <div className="flex-1 h-px" style={{ background: 'var(--border-subtle)' }} />
-            </div>
+            {!isNative && (
+              <div className="flex items-center gap-3 text-xs font-semibold text-muted">
+                <div className="flex-1 h-px" style={{ background: 'var(--border-subtle)' }} />
+                <span>{lang === 'bn' ? 'অথবা ইমেইল' : 'or email'}</span>
+                <div className="flex-1 h-px" style={{ background: 'var(--border-subtle)' }} />
+              </div>
+            )}
 
             <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl app-surface-alt">
               {(['login', 'register', 'reset'] as const).map((tab) => (
@@ -302,7 +304,7 @@ export const AuthGateView: React.FC = () => {
               ))}
             </div>
 
-            <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+            <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3.5">
               {mode === 'register' && (
                 <div>
                   <label className="block text-xs font-bold text-secondary mb-1.5">{t.auth.fullName}</label>
@@ -353,7 +355,7 @@ export const AuthGateView: React.FC = () => {
               <button
                 type="submit"
                 disabled={busy}
-                className="btn-secondary w-full py-3 px-5 rounded-2xl text-sm cursor-pointer disabled:opacity-60"
+                className={`${isNative ? 'btn-primary' : 'btn-secondary'} w-full py-3 px-5 rounded-2xl text-sm cursor-pointer disabled:opacity-60`}
               >
                 {busy
                   ? t.loading

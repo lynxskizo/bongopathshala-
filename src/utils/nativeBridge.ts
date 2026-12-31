@@ -22,12 +22,76 @@ interface FocusShieldNativePlugin {
   getStatus(): Promise<{ vpnActive: boolean; callBlocking: boolean; callRoleHeld: boolean; endsAtMs: number }>;
 }
 
+export interface NativeUpdateProgressEvent {
+  kind: 'ota' | 'apk';
+  stage: 'downloading' | 'verifying' | 'extracting' | 'applying' | 'ready' | 'error';
+  percent: number;
+  bytesDownloaded: number;
+  totalBytes: number;
+}
+
+export interface NativeUpdateCheckResult {
+  available: boolean;
+  offline?: boolean;
+  updateType?: 'ota' | 'apk' | 'none';
+  version?: string;
+  versionCode?: number;
+  installedVersionName?: string;
+  installedVersionCode?: number;
+  activeWebVersion?: string;
+  otaUrl?: string;
+  otaSha256?: string;
+  apkUrl?: string;
+  apkSha256?: string;
+  titleBn?: string;
+  titleEn?: string;
+  highlightsBn?: string[];
+  highlightsEn?: string[];
+  canRequestInstalls?: boolean;
+}
+
+interface CapacitorPluginListenerHandle {
+  remove: () => Promise<void>;
+}
+
+interface AppUpdaterNativePlugin {
+  getAppInfo(): Promise<{
+    versionName: string;
+    versionCode: number;
+    activeWebVersion: string;
+    usingOta: boolean;
+    canRequestInstalls: boolean;
+    hasPendingApk: boolean;
+    pendingApkVersion: string;
+  }>;
+  checkForUpdate(options?: {
+    versionApiUrl?: string;
+    releaseMetaUrl?: string;
+  }): Promise<NativeUpdateCheckResult>;
+  downloadAndApplyOta(options: {
+    otaUrl: string;
+    version: string;
+    sha256?: string;
+  }): Promise<{ applied: boolean; version: string }>;
+  downloadAndInstallApk(options: {
+    apkUrl: string;
+    version: string;
+    sha256?: string;
+  }): Promise<{ status: 'installer_launched' | 'permission_required'; apkReady: boolean }>;
+  installPendingApk(): Promise<{ status: 'installer_launched' | 'permission_required' | 'missing' }>;
+  addListener(
+    eventName: 'downloadProgress',
+    listenerFunc: (event: NativeUpdateProgressEvent) => void
+  ): Promise<CapacitorPluginListenerHandle>;
+}
+
 interface CapacitorWindow extends Window {
   Capacitor?: {
     isNativePlatform?: () => boolean;
     getPlatform?: () => string;
     Plugins?: {
       FocusShield?: FocusShieldNativePlugin;
+      AppUpdater?: AppUpdaterNativePlugin;
     };
   };
 }
@@ -139,6 +203,77 @@ export const nativeFocusShield = {
       };
     } catch {
       return { available: true, vpnActive: false, callBlocking: false, callRoleHeld: false, endsAtMs: 0 };
+    }
+  },
+};
+
+function getAppUpdaterPlugin(): AppUpdaterNativePlugin | null {
+  if (!isNativeAndroidApp()) return null;
+  const cap = (window as CapacitorWindow).Capacitor;
+  return cap?.Plugins?.AppUpdater || null;
+}
+
+export const nativeAppUpdater = {
+  isAvailable(): boolean {
+    return Boolean(getAppUpdaterPlugin());
+  },
+
+  async checkForUpdate(options?: {
+    versionApiUrl?: string;
+    releaseMetaUrl?: string;
+  }): Promise<NativeUpdateCheckResult | null> {
+    const plugin = getAppUpdaterPlugin();
+    if (!plugin) return null;
+    return plugin.checkForUpdate({
+      versionApiUrl: options?.versionApiUrl || `${getApiBaseUrl()}/api/version`,
+      releaseMetaUrl: options?.releaseMetaUrl,
+    });
+  },
+
+  async downloadAndApplyOta(options: {
+    otaUrl: string;
+    version: string;
+    sha256?: string;
+  }): Promise<{ applied: boolean; version: string }> {
+    const plugin = getAppUpdaterPlugin();
+    if (!plugin) {
+      throw new Error('Native AppUpdater plugin unavailable');
+    }
+    return plugin.downloadAndApplyOta(options);
+  },
+
+  async downloadAndInstallApk(options: {
+    apkUrl: string;
+    version: string;
+    sha256?: string;
+  }): Promise<{ status: 'installer_launched' | 'permission_required'; apkReady: boolean }> {
+    const plugin = getAppUpdaterPlugin();
+    if (!plugin) {
+      throw new Error('Native AppUpdater plugin unavailable');
+    }
+    return plugin.downloadAndInstallApk(options);
+  },
+
+  async installPendingApk(): Promise<{ status: 'installer_launched' | 'permission_required' | 'missing' }> {
+    const plugin = getAppUpdaterPlugin();
+    if (!plugin) {
+      return { status: 'missing' };
+    }
+    return plugin.installPendingApk();
+  },
+
+  async onProgress(
+    handler: (event: NativeUpdateProgressEvent) => void
+  ): Promise<(() => void) | null> {
+    const plugin = getAppUpdaterPlugin();
+    if (!plugin || typeof plugin.addListener !== 'function') return null;
+    try {
+      const handle = await plugin.addListener('downloadProgress', handler);
+      return () => {
+        void handle.remove();
+      };
+    } catch {
+      return null;
     }
   },
 };

@@ -91,9 +91,20 @@ async function startServer() {
 
   app.get('/api/version', (_req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
+    const releaseBase =
+      process.env.GITHUB_RELEASE_BASE_URL?.trim() ||
+      'https://github.com/lynxskizo/bongo-pathshala/releases/latest/download';
+    const parsedVersionCode = Number(process.env.LATEST_APP_VERSION_CODE || 0);
+    const parsedMinNativeCode = Number(process.env.MIN_NATIVE_VERSION_CODE || 101);
     res.json({
       version: APP_VERSION,
       releasedAt: '2026-12-28',
+      versionCode: Number.isFinite(parsedVersionCode) && parsedVersionCode > 0 ? parsedVersionCode : undefined,
+      minNativeVersionCode:
+        Number.isFinite(parsedMinNativeCode) && parsedMinNativeCode > 0 ? parsedMinNativeCode : 101,
+      releaseMetaUrl: process.env.RELEASE_META_URL?.trim() || `${releaseBase}/version.json`,
+      apkUrl: process.env.LATEST_APK_URL?.trim() || `${releaseBase}/BongoPathshala.apk`,
+      otaUrl: process.env.LATEST_OTA_URL?.trim() || `${releaseBase}/dist-ota.zip`,
       titleBn: 'বঙ্গ পাঠশালা ২.৫ — বড় আপডেট',
       titleEn: 'Bongo Pathshala 2.5 — Major Update',
       highlightsBn: [
