@@ -1,4 +1,4 @@
 {
-  "minNativeVersionCode": 102,
-  "note": "Bump minNativeVersionCode only when changing native Java files, Capacitor plugins, or AndroidManifest.xml. Web-only changes ship instantaneously via dist-ota.zip."
+  "minNativeVersionCode": 101,
+  "note": "Bump minNativeVersionCode only when changing native Java files AND after making the GitHub repo public (or hosting BongoPathshala.apk on a public HTTPS URL). Web updates ship directly from https://bongo-pathshala.ai.studio/api/ota/latest.zip."
 }

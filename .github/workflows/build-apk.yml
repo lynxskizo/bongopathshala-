@@ -129,7 +129,10 @@ jobs:
           with zipfile.ZipFile(ota_dst, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
               for f in sorted(dist_dir.rglob("*")):
                   if f.is_file():
-                      zf.write(f, f.relative_to(dist_dir).as_posix())
+                      rel = f.relative_to(dist_dir).as_posix()
+                      if rel.startswith("assets/aistudio/") or rel.endswith(".map"):
+                          continue
+                      zf.write(f, rel)
 
           def sha256(p: Path) -> str:
               h = hashlib.sha256()

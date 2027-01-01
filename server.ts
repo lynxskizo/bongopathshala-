@@ -12,6 +12,7 @@ import mediaRouter from './server/routes/media.ts';
 import mobileAuthRouter from './server/routes/mobileAuth.ts';
 import { attachLiveLynxServer } from './server/services/liveLynx.ts';
 import { attachLiveVivaServer } from './server/services/liveViva.ts';
+import { getLatestOtaBundle } from './server/services/otaBundle.ts';
 import { APP_VERSION } from './shared/appVersion.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -90,29 +91,53 @@ async function startServer() {
     res.json({ ok: true, service: 'bongo-pathshala', timestamp: new Date().toISOString() });
   });
 
+  const distPath = path.resolve(__dirname, 'dist');
+
+  app.get('/api/ota/latest.zip', (_req: Request, res: Response) => {
+    const bundle = getLatestOtaBundle(distPath);
+    if (!bundle) {
+      res.status(404).json({ error: 'OTA bundle is not built yet.' });
+      return;
+    }
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', 'attachment; filename="dist-ota.zip"');
+    res.setHeader('Content-Length', String(bundle.size));
+    res.setHeader('X-Content-SHA256', bundle.sha256);
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.status(200).send(bundle.buffer);
+  });
+
   app.get('/api/version', (_req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     const releaseBase =
       process.env.GITHUB_RELEASE_BASE_URL?.trim() ||
       'https://github.com/lynxskizo/bongo-pathshala/releases/latest/download';
+    const publicAppUrl = (process.env.PUBLIC_APP_URL?.trim() || 'https://bongo-pathshala.ai.studio').replace(/\/+$/, '');
     const parsedVersionCode = Number(process.env.LATEST_APP_VERSION_CODE || 0);
     const parsedMinNativeCode = Number(process.env.MIN_NATIVE_VERSION_CODE || 101);
+    const otaBundle = getLatestOtaBundle(distPath);
+    const otaUrl =
+      process.env.LATEST_OTA_URL?.trim() ||
+      (otaBundle ? `${publicAppUrl}/api/ota/latest.zip` : `${releaseBase}/dist-ota.zip`);
+
     res.json({
       version: APP_VERSION,
       releasedAt: '2026-12-31',
       versionCode: Number.isFinite(parsedVersionCode) && parsedVersionCode > 0 ? parsedVersionCode : undefined,
       minNativeVersionCode:
-        Number.isFinite(parsedMinNativeCode) && parsedMinNativeCode > 0 ? parsedMinNativeCode : 102,
+        Number.isFinite(parsedMinNativeCode) && parsedMinNativeCode > 0 ? parsedMinNativeCode : 101,
       releaseMetaUrl: process.env.RELEASE_META_URL?.trim() || `${releaseBase}/version.json`,
-      apiBaseUrl: process.env.PUBLIC_APP_URL?.trim() || 'https://bongo-pathshala.ai.studio',
+      apiBaseUrl: publicAppUrl,
       apkUrl: process.env.LATEST_APK_URL?.trim() || `${releaseBase}/BongoPathshala.apk`,
-      otaUrl: process.env.LATEST_OTA_URL?.trim() || `${releaseBase}/dist-ota.zip`,
+      otaUrl,
+      otaSha256: otaBundle?.sha256,
+      otaSize: otaBundle?.size,
       titleBn: 'বঙ্গ পাঠশালা ২.৬ — আপডেট ও ফিক্সড',
       titleEn: 'Bongo Pathshala 2.6 — Update & Fixes',
       highlightsBn: [
         'অ্যান্ড্রয়েড অ্যাপ ও পিডব্লিউএ লেআউট নিখুঁত ও ওভারল্যাপ মুক্ত',
         'লিকুইড গ্লাস কার্ড ও রিয়েল ব্যাকগ্রাউন্ড ব্লার আরও উন্নত',
-        'এআই টুটার ও কুইজ মোড সম্পূর্ণ স্ক্রিন ও ফিক্সড কম্পোজার',
+        'এআই টিউটর ও কুইজ মোড সম্পূর্ণ স্ক্রিন ও ফিক্সড কম্পোজার',
         'ইউটিউব ভিডিও হাব ফিড রিফ্রেশ ও রিয়েল-টাইম আপডেট চেক',
         'ভয়েস এআই ও স্টুডিও ক্যারেক্টার আরও উন্নত ও নিখুঁত',
       ],
@@ -174,7 +199,6 @@ async function startServer() {
 
     app.use(vite.middlewares);
   } else {
-    const distPath = path.resolve(__dirname, 'dist');
     app.use(
       express.static(distPath, {
         dotfiles: 'deny',

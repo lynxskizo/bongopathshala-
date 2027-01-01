@@ -192,14 +192,20 @@ public class AppUpdaterPlugin extends Plugin {
                         serverMeta != null ? serverMeta.optLong("minNativeVersionCode", 0L) : 0L
                 );
 
-                String otaUrl = firstNonEmpty(
-                        releaseMeta != null ? releaseMeta.optString("otaUrl", "") : "",
-                        serverMeta != null ? serverMeta.optString("otaUrl", "") : ""
-                );
-                String otaSha256 = firstNonEmpty(
-                        releaseMeta != null ? releaseMeta.optString("otaSha256", "") : "",
-                        serverMeta != null ? serverMeta.optString("otaSha256", "") : ""
-                );
+                String serverOtaUrl = serverMeta != null ? serverMeta.optString("otaUrl", "") : "";
+                boolean serverHostsOta = serverOtaUrl.contains("/api/ota/");
+                String otaUrl = serverHostsOta
+                        ? serverOtaUrl
+                        : firstNonEmpty(
+                                releaseMeta != null ? releaseMeta.optString("otaUrl", "") : "",
+                                serverOtaUrl
+                        );
+                String otaSha256 = serverHostsOta
+                        ? (serverMeta != null ? serverMeta.optString("otaSha256", "") : "")
+                        : firstNonEmpty(
+                                releaseMeta != null ? releaseMeta.optString("otaSha256", "") : "",
+                                serverMeta != null ? serverMeta.optString("otaSha256", "") : ""
+                        );
                 String apkUrl = firstNonEmpty(
                         releaseMeta != null ? releaseMeta.optString("apkUrl", "") : "",
                         serverMeta != null ? serverMeta.optString("apkUrl", "") : ""
@@ -618,6 +624,9 @@ public class AppUpdaterPlugin extends Plugin {
         try {
             int code = conn.getResponseCode();
             if (code != HttpURLConnection.HTTP_OK) {
+                if (code == HttpURLConnection.HTTP_NOT_FOUND) {
+                    throw new IOException("HTTP 404 — Update file not found (GitHub repo may be private or server not yet published)");
+                }
                 throw new IOException("Download failed with HTTP " + code);
             }
             long total = conn.getContentLengthLong();
