@@ -44,16 +44,16 @@
 .dark,
 .dark[data-theme="bw"] {
   --bg-canvas: #0b0c10;
-  --mesh-a: rgba(148, 163, 184, 0.12);
-  --mesh-b: rgba(71, 85, 105, 0.16);
-  --mesh-c: rgba(30, 41, 59, 0.22);
-  --bg-surface: rgba(28, 30, 38, 0.62);
+  --mesh-a: rgba(148, 163, 184, 0.2);
+  --mesh-b: rgba(96, 165, 250, 0.14);
+  --mesh-c: rgba(129, 140, 248, 0.14);
+  --bg-surface: rgba(28, 30, 38, 0.44);
   --bg-surface-alt: rgba(255, 255, 255, 0.06);
-  --bg-glass: rgba(24, 26, 34, 0.64);
-  --bg-glass-strong: rgba(30, 32, 42, 0.82);
-  --border-subtle: rgba(255, 255, 255, 0.12);
-  --border-strong: rgba(255, 255, 255, 0.22);
-  --glass-rim: rgba(255, 255, 255, 0.22);
+  --bg-glass: rgba(24, 26, 36, 0.44);
+  --bg-glass-strong: rgba(28, 30, 42, 0.56);
+  --border-subtle: rgba(255, 255, 255, 0.14);
+  --border-strong: rgba(255, 255, 255, 0.24);
+  --glass-rim: rgba(255, 255, 255, 0.26);
   --glass-rim-bottom: rgba(0, 0, 0, 0.35);
   --text-primary: #f5f7fa;
   --text-secondary: #cbd5e1;
@@ -428,29 +428,33 @@ html[data-lang="en"] body {
 .dark .glass-sidebar {
   background:
     linear-gradient(148deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.03) 48%, rgba(255, 255, 255, 0.015) 75%, rgba(255, 255, 255, 0.07) 100%),
-    rgba(22, 24, 34, 0.56);
+    rgba(20, 22, 34, 0.42);
+  backdrop-filter: blur(26px) saturate(195%);
+  -webkit-backdrop-filter: blur(26px) saturate(195%);
   border: none;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
     inset 0 -0.5px 0 rgba(0, 0, 0, 0.42),
     0 20px 54px -18px rgba(0, 0, 0, 0.72);
 }
 
 .dark .glass-nav {
   background:
-    linear-gradient(160deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.05) 50%, rgba(255, 255, 255, 0.1) 100%),
-    rgba(20, 22, 32, 0.54);
+    linear-gradient(160deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.04) 50%, rgba(255, 255, 255, 0.09) 100%),
+    rgba(18, 20, 30, 0.4);
+  backdrop-filter: blur(28px) saturate(210%);
+  -webkit-backdrop-filter: blur(28px) saturate(210%);
   border: none;
   box-shadow:
-    inset 0 1.25px 0 rgba(255, 255, 255, 0.34),
-    inset 0 -0.75px 0 rgba(0, 0, 0, 0.5),
-    0 22px 58px -16px rgba(0, 0, 0, 0.82);
+    inset 0 1.25px 0 rgba(255, 255, 255, 0.36),
+    inset 0 -0.75px 0 rgba(0, 0, 0, 0.48),
+    0 22px 58px -16px rgba(0, 0, 0, 0.8);
 }
 
 .glass-modal {
   background:
-    linear-gradient(155deg, rgba(255, 255, 255, 0.52) 0%, rgba(255, 255, 255, 0.2) 48%, rgba(255, 255, 255, 0.3) 100%),
-    rgba(255, 255, 255, 0.62);
+    linear-gradient(155deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.18) 48%, rgba(255, 255, 255, 0.28) 100%),
+    rgba(255, 255, 255, 0.48);
   backdrop-filter: blur(32px) saturate(215%);
   -webkit-backdrop-filter: blur(32px) saturate(215%);
   border: none;
@@ -462,13 +466,15 @@ html[data-lang="en"] body {
 
 .dark .glass-modal {
   background:
-    linear-gradient(155deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.045) 48%, rgba(255, 255, 255, 0.09) 100%),
-    rgba(18, 20, 30, 0.66);
+    linear-gradient(155deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.04) 48%, rgba(255, 255, 255, 0.09) 100%),
+    rgba(16, 18, 28, 0.48);
+  backdrop-filter: blur(32px) saturate(215%);
+  -webkit-backdrop-filter: blur(32px) saturate(215%);
   border: none;
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.32),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.34),
     inset 0 -1px 0 rgba(0, 0, 0, 0.55),
-    0 34px 86px -18px rgba(0, 0, 0, 0.88);
+    0 34px 86px -18px rgba(0, 0, 0, 0.86);
 }
 
 .glass-notification {
@@ -601,20 +607,25 @@ html[data-perf="lite"] .glass-modal,
 html[data-perf="lite"] .glass-notification,
 html[data-perf="lite"] .glass-composer,
 html[data-perf="lite"] .liquid-glass {
-  backdrop-filter: blur(12px) saturate(165%) !important;
-  -webkit-backdrop-filter: blur(12px) saturate(165%) !important;
+  backdrop-filter: blur(18px) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(185%) !important;
 }
 html[data-perf="lite"] .glass-surface,
 html[data-perf="lite"] .app-surface,
 html[data-perf="lite"] .app-surface-alt,
 html[data-perf="lite"] .app-card-interactive,
+html[data-perf="lite"] .ai-msg-assistant,
+html[data-perf="lite"] .ai-studio-card,
+html[data-perf="lite"] .ai-quiz-card,
 html[data-perf="lite"] .btn-secondary {
+  backdrop-filter: blur(12px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(165%) !important;
+}
+html[data-perf="lite"] .glass-composer-btn,
+html[data-perf="lite"] .ai-quiz-option,
+html[data-perf="lite"] .app-input {
   backdrop-filter: blur(8px) saturate(150%) !important;
   -webkit-backdrop-filter: blur(8px) saturate(150%) !important;
-}
-html[data-perf="lite"] .app-input {
-  backdrop-filter: blur(6px) saturate(140%) !important;
-  -webkit-backdrop-filter: blur(6px) saturate(140%) !important;
 }
 
 @supports not (backdrop-filter: blur(4px)) {
@@ -651,10 +662,12 @@ html[data-perf="lite"] .app-input {
 .dark .app-surface {
   background:
     linear-gradient(150deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.025) 52%, rgba(255, 255, 255, 0.065) 100%),
-    rgba(24, 26, 38, 0.52);
+    rgba(22, 24, 36, 0.38);
+  backdrop-filter: blur(20px) saturate(185%);
+  -webkit-backdrop-filter: blur(20px) saturate(185%);
   border: none;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
     inset 0 -0.5px 0 rgba(0, 0, 0, 0.4),
     var(--shadow-card);
 }
@@ -1049,17 +1062,19 @@ html[data-perf="lite"] .app-input {
 
 .dark .liquid-glass {
   background:
-    linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 52%, rgba(255, 255, 255, 0.08) 100%),
-    rgba(18, 20, 30, 0.62);
+    linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.035) 52%, rgba(255, 255, 255, 0.08) 100%),
+    rgba(16, 18, 28, 0.46);
+  backdrop-filter: blur(28px) saturate(210%);
+  -webkit-backdrop-filter: blur(28px) saturate(210%);
   border: none;
   box-shadow:
-    inset 0 1.25px 0 rgba(255, 255, 255, 0.3),
+    inset 0 1.25px 0 rgba(255, 255, 255, 0.34),
     0 28px 74px -18px rgba(0, 0, 0, 0.84);
 }
 
 html[data-perf="lite"] .liquid-glass {
-  backdrop-filter: blur(14px) saturate(175%) !important;
-  -webkit-backdrop-filter: blur(14px) saturate(175%) !important;
+  backdrop-filter: blur(18px) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(185%) !important;
 }
 
 /* =====================================================================
@@ -1109,30 +1124,9 @@ code, pre, .allow-break-url {
   animation: bp-view-drift 0.34s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
-/* One-by-one staggered card reveal inside freshly opened sections */
-.bp-stagger > * > *:nth-child(1) { animation: bp-view-rise 0.3s cubic-bezier(0.22, 1, 0.36, 1) 0ms backwards; }
-.bp-stagger > * > *:nth-child(2) { animation: bp-view-rise 0.32s cubic-bezier(0.22, 1, 0.36, 1) 45ms backwards; }
-.bp-stagger > * > *:nth-child(3) { animation: bp-view-rise 0.34s cubic-bezier(0.22, 1, 0.36, 1) 90ms backwards; }
-.bp-stagger > * > *:nth-child(4) { animation: bp-view-rise 0.36s cubic-bezier(0.22, 1, 0.36, 1) 135ms backwards; }
-.bp-stagger > * > *:nth-child(5) { animation: bp-view-rise 0.38s cubic-bezier(0.22, 1, 0.36, 1) 175ms backwards; }
-
-/* Ensure every glass menu, popover, and dropdown has real card-scoped blur */
-.glass-surface,
-.glass-nav,
-.glass-sidebar,
-.glass-modal,
-.glass-notification,
-.glass-composer,
-.liquid-glass,
-.app-surface,
-.app-surface-alt,
-.app-card-interactive {
-  isolation: isolate;
-}
-
+/* Clean outer-view transitions without trapping nested fixed/sticky/dropdown layers */
 @media (prefers-reduced-motion: reduce) {
-  .bp-section-enter,
-  .bp-stagger > * > * {
+  .bp-section-enter {
     animation: none !important;
   }
 }
@@ -1380,10 +1374,10 @@ code, pre, .allow-break-url {
 }
 
 html[data-perf="lite"] .ai-msg-assistant,
-html[data-perf="lite"] .ai-studio-card {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  background-color: var(--bg-glass-strong) !important;
+html[data-perf="lite"] .ai-studio-card,
+html[data-perf="lite"] .ai-quiz-card {
+  backdrop-filter: blur(12px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(165%) !important;
 }
 
 /* =====================================================================

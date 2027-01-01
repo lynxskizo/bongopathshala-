@@ -1296,23 +1296,24 @@ export const LynxVoiceAssistant: React.FC<LynxVoiceAssistantProps> = ({
               aria-label="LynX AI Voice Assistant"
             >
               {/* Header */}
-              <div className="flex items-center justify-between gap-2 px-4 py-3.5 border-b app-border">
-                <div className="flex items-center gap-2.5 min-w-0">
+              <div className="shrink-0 flex items-center justify-between gap-2 px-4 py-3 border-b app-border">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
                   <div
-                    className={`w-10 h-10 rounded-2xl flex items-center justify-center text-white shadow-md shrink-0 lynx-orb ${
+                    className={`w-9 h-9 rounded-2xl flex items-center justify-center text-white shadow-md shrink-0 lynx-orb ${
                       isCallListening || isCallAiSpeaking || thinking ? 'lynx-orb-active' : ''
                     }`}
                   >
                     {isCallListening || isCallAiSpeaking ? (
-                      <AudioLines className="w-5 h-5 animate-pulse" />
+                      <AudioLines className="w-4 h-4 animate-pulse" />
                     ) : (
-                      <Sparkles className="w-5 h-5" />
+                      <Sparkles className="w-4 h-4" />
                     )}
                   </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 min-w-0">
                       <h2 className="text-sm font-extrabold text-primary truncate">LynX AI</h2>
-                      <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${liveCall.isConnected ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : liveMode ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400' : 'app-surface-alt text-muted'}`}>
+                      <span className="text-[11px] font-semibold text-muted shrink-0">
+                        ·{' '}
                         {liveCall.isConnected
                           ? isBn ? 'লাইভ HD' : 'Live HD'
                           : liveCall.isConnecting
@@ -1335,7 +1336,7 @@ export const LynxVoiceAssistant: React.FC<LynxVoiceAssistantProps> = ({
                         <>
                           <span>{isBn ? 'আপনার কথা শুনছি…' : 'Hearing you…'}</span>
                           {!liveCall.isConnected && voice.silenceSecondsLeft !== null && (
-                            <span className="font-mono-num px-1.5 py-0.2 rounded-full bg-rose-500/15 text-rose-500 font-bold text-[10px]">
+                            <span className="font-mono-num text-rose-500 font-bold text-[10px]">
                               {voice.silenceSecondsLeft}s
                             </span>
                           )}
@@ -1345,51 +1346,14 @@ export const LynxVoiceAssistant: React.FC<LynxVoiceAssistantProps> = ({
                       ) : liveMode ? (
                         <span>{isBn ? 'ভয়েস স্টুডিও চালু — সরাসরি বলুন' : 'Voice studio active — speak freely'}</span>
                       ) : isBn ? (
-                        'সম্পূর্ণ অ্যাপ কন্ট্রোল ও মাল্টি-টাস্কিং ভয়েস স্টুডিও'
+                        'সম্পূর্ণ অ্যাপ কন্ট্রোল ও ভয়েস স্টুডিও'
                       ) : (
-                        'Full app control & multi-task voice studio'
+                        'Full app control & voice studio'
                       )}
                     </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={cycleVoiceSpeed}
-                    className="px-2 py-1.5 rounded-xl hover:bg-white/10 text-muted hover:text-primary text-[11px] font-bold font-mono-num inline-flex items-center gap-1 cursor-pointer transition-colors"
-                    title={isBn ? 'কথার গতি বদলান' : 'Cycle voice speed'}
-                  >
-                    <Gauge className="w-3.5 h-3.5" />
-                    <span>{voice.prefs.rate.toFixed(2).replace(/\.00$/, '.0')}x</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleToggleLiveMode}
-                    className={`p-2 rounded-xl cursor-pointer transition-colors ${
-                      liveMode
-                        ? 'bg-rose-500/15 text-rose-500'
-                        : 'hover:bg-white/10 text-muted hover:text-primary'
-                    }`}
-                    title={
-                      liveMode
-                        ? isBn
-                          ? 'লাইভ মোড চালু (ট্যাপ করে বন্ধ করুন)'
-                          : 'Continuous live mode ON'
-                        : isBn
-                        ? 'লাইভ কথোপকথন চালু করুন'
-                        : 'Start continuous live talk'
-                    }
-                  >
-                    <Radio className={`w-4 h-4 ${liveMode ? 'animate-pulse' : ''}`} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => voice.updatePrefs({ autoSpeak: !voice.prefs.autoSpeak })}
-                    className="p-2 rounded-xl hover:bg-white/10 text-muted hover:text-primary cursor-pointer transition-colors"
-                    title={voice.prefs.autoSpeak ? 'Mute auto reply' : 'Unmute auto reply'}
-                  >
-                    {voice.prefs.autoSpeak ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-                  </button>
                   <button
                     type="button"
                     onClick={() => setShowSettings((s) => !s)}
@@ -1400,16 +1364,6 @@ export const LynxVoiceAssistant: React.FC<LynxVoiceAssistantProps> = ({
                   >
                     <Settings2 className="w-4 h-4" />
                   </button>
-                  {(hasTurnActivity || recentExecutedActions.length > 0) && (
-                    <button
-                      type="button"
-                      onClick={resetVoiceSession}
-                      className="p-2 rounded-xl hover:bg-white/10 text-muted hover:text-primary cursor-pointer transition-colors"
-                      title={isBn ? 'সেশন রিসেট করুন' : 'Reset voice session'}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  )}
                   <button
                     type="button"
                     onClick={handleMinimize}
@@ -1430,34 +1384,85 @@ export const LynxVoiceAssistant: React.FC<LynxVoiceAssistantProps> = ({
                 </div>
               </div>
 
-              {/* Voice Mode Focus Strip */}
-              <div className="px-4 py-2 border-b app-border flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                {(
-                  [
-                    { id: 'assistant', bn: 'স্মার্ট সহায়ক', en: 'Smart Assistant' },
-                    { id: 'quiz', bn: 'মৌখিক কুইজ', en: 'Oral Quiz' },
-                    { id: 'tutor_handoff', bn: 'স্টুডিও ও সার্চ', en: 'Studio & Search' },
-                  ] as const
-                ).map((m) => (
+              {/* Voice Mode Focus Strip & Quick Audio Controls (Zero-overlap scrollable bar) */}
+              <div className="shrink-0 px-4 py-2 border-b app-border flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {(
+                    [
+                      { id: 'assistant', bn: 'স্মার্ট সহায়ক', en: 'Smart Assistant' },
+                      { id: 'quiz', bn: 'মৌখিক কুইজ', en: 'Oral Quiz' },
+                      { id: 'tutor_handoff', bn: 'স্টুডিও ও সার্চ', en: 'Studio & Search' },
+                    ] as const
+                  ).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setVoiceMode(m.id)}
+                      className={`shrink-0 px-3 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
+                        voiceMode === m.id
+                          ? 'text-white shadow-sm'
+                          : 'app-surface-alt border app-border text-secondary hover:text-primary'
+                      }`}
+                      style={voiceMode === m.id ? { background: 'var(--accent)' } : undefined}
+                    >
+                      {isBn ? m.bn : m.en}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
                   <button
-                    key={m.id}
                     type="button"
-                    onClick={() => setVoiceMode(m.id)}
-                    className={`shrink-0 px-3 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
-                      voiceMode === m.id
-                        ? 'text-white shadow-sm'
-                        : 'app-surface-alt border app-border text-secondary hover:text-primary'
-                    }`}
-                    style={voiceMode === m.id ? { background: 'var(--accent)' } : undefined}
+                    onClick={cycleVoiceSpeed}
+                    className="px-2 py-1 rounded-xl app-surface-alt text-muted hover:text-primary text-[11px] font-bold font-mono-num inline-flex items-center gap-1 cursor-pointer transition-colors"
+                    title={isBn ? 'কথার গতি বদলান' : 'Cycle voice speed'}
                   >
-                    {isBn ? m.bn : m.en}
+                    <Gauge className="w-3.5 h-3.5" />
+                    <span>{voice.prefs.rate.toFixed(2).replace(/\.00$/, '.0')}x</span>
                   </button>
-                ))}
+                  <button
+                    type="button"
+                    onClick={handleToggleLiveMode}
+                    className={`p-1.5 rounded-xl cursor-pointer transition-colors ${
+                      liveMode
+                        ? 'bg-rose-500/15 text-rose-500'
+                        : 'app-surface-alt text-muted hover:text-primary'
+                    }`}
+                    title={
+                      liveMode
+                        ? isBn
+                          ? 'লাইভ মোড চালু (ট্যাপ করে বন্ধ করুন)'
+                          : 'Continuous live mode ON'
+                        : isBn
+                        ? 'লাইভ কথোপকথন চালু করুন'
+                        : 'Start continuous live talk'
+                    }
+                  >
+                    <Radio className={`w-3.5 h-3.5 ${liveMode ? 'animate-pulse' : ''}`} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => voice.updatePrefs({ autoSpeak: !voice.prefs.autoSpeak })}
+                    className="p-1.5 rounded-xl app-surface-alt text-muted hover:text-primary cursor-pointer transition-colors"
+                    title={voice.prefs.autoSpeak ? 'Mute auto reply' : 'Unmute auto reply'}
+                  >
+                    {voice.prefs.autoSpeak ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                  </button>
+                  {(hasTurnActivity || recentExecutedActions.length > 0) && (
+                    <button
+                      type="button"
+                      onClick={resetVoiceSession}
+                      className="p-1.5 rounded-xl app-surface-alt text-muted hover:text-primary cursor-pointer transition-colors"
+                      title={isBn ? 'সেশন রিসেট করুন' : 'Reset voice session'}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
               </div>
 
               {/* Voice Settings Drawer */}
               {showSettings && (
-                <div className="px-4 py-3 border-b app-border app-surface-alt space-y-2.5 text-xs">
+                <div className="shrink-0 max-h-[34dvh] overflow-y-auto px-4 py-3 border-b app-border app-surface-alt space-y-2.5 text-xs">
                   <div className="grid grid-cols-2 gap-2">
                     <label className="space-y-1">
                       <span className="text-[11px] font-semibold text-muted">{isBn ? 'মানবিক কণ্ঠ' : 'Human Voice'}</span>
@@ -1545,7 +1550,7 @@ export const LynxVoiceAssistant: React.FC<LynxVoiceAssistantProps> = ({
               )}
 
               {/* Voice-First Animated Studio Stage (Zero Text Chat Transcript) */}
-              <div className="flex-1 flex flex-col items-center justify-center px-5 py-6 min-h-[250px] text-center space-y-5 overflow-y-auto no-scrollbar">
+              <div className="flex-1 flex flex-col items-center justify-center px-5 py-5 min-h-[160px] text-center space-y-4 overflow-y-auto no-scrollbar">
                 <button
                   type="button"
                   onClick={handleMicToggle}

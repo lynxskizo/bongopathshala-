@@ -317,7 +317,7 @@ const AppShell: React.FC = () => {
     return <AuthGateView />;
   }
 
-  const isDedicatedTutor = active === 'ai-tutor';
+  const isDedicatedTutor = active === 'ai-tutor' || active === 'exams';
 
   const renderContent = () => {
     switch (active) {
@@ -1492,7 +1492,14 @@ const AppShell: React.FC = () => {
             onBack={() => navigate('home')}
             seededPrompt={seededTutorPrompt}
             onConsumeSeededPrompt={() => setSeededTutorPrompt(null)}
-            seededQuiz={seededQuiz}
+            seededQuiz={
+              active === 'exams'
+                ? seededQuiz || {
+                    topic: lang === 'bn' ? 'অধ্যায়ভিত্তিক অনুশীলন কুইজ' : 'Practice Quiz',
+                    nonce: refreshNonce || 1,
+                  }
+                : seededQuiz
+            }
             onConsumeSeededQuiz={() => setSeededQuiz(null)}
             seededStudioTool={seededStudioTool}
             onConsumeSeededStudioTool={() => setSeededStudioTool(null)}
@@ -1500,6 +1507,8 @@ const AppShell: React.FC = () => {
               setSeededFlashcards({ topic, subject: subj, nonce: Date.now() });
               navigate('flashcards');
             }}
+            onExecuteAppAction={(action) => handleLynxAction(action as LynxActionPayload, { suppressNavigate: true })}
+            onOpenRoutine={() => navigate('routine')}
           />
         </div>
       ) : (
@@ -1687,7 +1696,7 @@ const AppShell: React.FC = () => {
             <main className="flex-1 w-full min-w-0 mx-auto px-3 sm:px-5 lg:px-7 py-4 sm:py-6 max-w-[1320px] pb-32 lg:pb-12">
               <div
                 key={active}
-                className="bp-section-enter bp-stagger"
+                className="bp-section-enter"
                 data-view-anim={
                   (['rise', 'glide', 'pop', 'drift'] as const)[
                     Array.from(String(active)).reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 4
