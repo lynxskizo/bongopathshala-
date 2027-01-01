@@ -99,29 +99,29 @@ async function startServer() {
     const parsedMinNativeCode = Number(process.env.MIN_NATIVE_VERSION_CODE || 101);
     res.json({
       version: APP_VERSION,
-      releasedAt: '2026-12-28',
+      releasedAt: '2026-12-31',
       versionCode: Number.isFinite(parsedVersionCode) && parsedVersionCode > 0 ? parsedVersionCode : undefined,
       minNativeVersionCode:
-        Number.isFinite(parsedMinNativeCode) && parsedMinNativeCode > 0 ? parsedMinNativeCode : 101,
+        Number.isFinite(parsedMinNativeCode) && parsedMinNativeCode > 0 ? parsedMinNativeCode : 102,
       releaseMetaUrl: process.env.RELEASE_META_URL?.trim() || `${releaseBase}/version.json`,
       apiBaseUrl: process.env.PUBLIC_APP_URL?.trim() || 'https://bongo-pathshala.ai.studio',
       apkUrl: process.env.LATEST_APK_URL?.trim() || `${releaseBase}/BongoPathshala.apk`,
       otaUrl: process.env.LATEST_OTA_URL?.trim() || `${releaseBase}/dist-ota.zip`,
-      titleBn: 'বঙ্গ পাঠশালা ২.৫ — বড় আপডেট',
-      titleEn: 'Bongo Pathshala 2.5 — Major Update',
+      titleBn: 'বঙ্গ পাঠশালা ২.৬ — আপডেট ও ফিক্সড',
+      titleEn: 'Bongo Pathshala 2.6 — Update & Fixes',
       highlightsBn: [
-        'ভাসমান ভয়েস এআই LynX — যেকোনো ভাষায় কথা বলে পুরো অ্যাপ কন্ট্রোল করুন',
-        'সিলেবাস থেকে এক ক্লিকে ৫০টি ফ্ল্যাশকার্ড এবং বড় PDF থেকে ফ্ল্যাশকার্ড তৈরি',
-        'ভিডিও প্লেয়ারে ল্যান্ডস্কেপ ফুলস্ক্রিন, স্পিড কন্ট্রোল ও এআই সার্চ',
-        'দৈনিক ও সাপ্তাহিক রুটিন এবং পারমিশন-ভিত্তিক রিয়েলিস্টিক অ্যালার্ম',
-        'রিয়েলিস্টিক ভয়েস, গণিত সমীকরণ পাঠ এবং বাংলাদেশি টেস্ট পেপার আর্কাইভ',
+        'অ্যান্ড্রয়েড অ্যাপ ও পিডব্লিউএ লেআউট নিখুঁত ও ওভারল্যাপ মুক্ত',
+        'লিকুইড গ্লাস কার্ড ও রিয়েল ব্যাকগ্রাউন্ড ব্লার আরও উন্নত',
+        'এআই টুটার ও কুইজ মোড সম্পূর্ণ স্ক্রিন ও ফিক্সড কম্পোজার',
+        'ইউটিউব ভিডিও হাব ফিড রিফ্রেশ ও রিয়েল-টাইম আপডেট চেক',
+        'ভয়েস এআই ও স্টুডিও ক্যারেক্টার আরও উন্নত ও নিখুঁত',
       ],
       highlightsEn: [
-        'Floating LynX AI voice assistant — multilingual conversation & full app control',
-        'Instant 50 flashcards from syllabus chapters & large PDF uploads',
-        'Landscape fullscreen video player with speed controls & AI search assist',
-        'Daily & Weekly routines with permission-gated alarm setup',
-        'Realistic human voices, math-aware speech & verified BD test paper archives',
+        'Perfected Android app & PWA layout with zero overlapping',
+        'Enhanced Liquid Glass real background blur across all cards',
+        'AI Tutor & Quiz mode full screen with fixed bottom composer',
+        'YouTube video hub feed refresh & real-time update check',
+        'Upgraded Voice AI & Studio characters with seamless audio',
       ],
     });
   });
